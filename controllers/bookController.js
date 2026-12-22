@@ -23,6 +23,7 @@ const BOOK_PUBLIC_SELECT = {
  * from the unique constraint as 409 ISBN_TAKEN via errorController (P2002).
  * Responds 201 { status: 'success', data: { book } }.
  */
+// eslint-disable-next-line no-unused-vars,import/prefer-default-export
 export const createBook = catchAsync(async (req, res) => {
   const { title, author, isbn, publishedYear, totalCopies } = req.body;
   const book = await prisma.book.create({

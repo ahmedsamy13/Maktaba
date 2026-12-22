@@ -2,7 +2,12 @@ import { z } from 'zod';
 
 const MAX_PASSWORD_BYTES = 72; // bcrypt silently truncates beyond 72 bytes
 
-export const emailSchema = z.string().trim().toLowerCase().max(254).pipe(z.email());
+export const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(254)
+  .pipe(z.email());
 
 export const registerPasswordSchema = z
   .string()

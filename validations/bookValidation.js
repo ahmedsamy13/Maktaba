@@ -55,11 +55,7 @@ export const isbnSchema = z
   .string()
   .trim()
   .transform((value) => value.replace(/[-\s]/g, '').toUpperCase())
-  .pipe(
-    z
-      .string()
-      .refine(isValidIsbn, { message: 'Invalid ISBN' }),
-  );
+  .pipe(z.string().refine(isValidIsbn, { message: 'Invalid ISBN' }));
 
 export const publishedYearSchema = z
   .int()
