@@ -20,7 +20,8 @@ const config = {
   port: Number(process.env.PORT) || 3000,
   databaseUrl: process.env.DATABASE_URL,
   jwtSecret: process.env.JWT_SECRET,
-  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '30d',
+  // JWT expiry/algorithm are pinned in utils/authUtils (1h, HS256) per
+  // AGENTS §5 — deliberately not configurable via env.
 };
 
 /**

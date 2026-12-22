@@ -15,19 +15,45 @@ export const USER_PUBLIC_SELECT = {
   updatedAt: true,
 };
 
+export const BCRYPT_COST = 12;
+export const TOKEN_TTL = '1h';
+export const TOKEN_ALGORITHM = 'HS256';
+
+// A real cost-12 bcrypt hash of a throwaway string. Login compares against
+// this when the account does not exist, so response timing does not reveal
+// whether an email is registered.
+export const DUMMY_PASSWORD_HASH =
+  '$2b$12$tKyqOoN/yrWClqxRHqYe1e0NvwElXmRN.mgwv/v43WPMjpQYWJhAm';
+
+/**
+ * normalizeEmail — trims and lowercases an email so storage and lookups are
+ * case-insensitive. Callers validate the result before use.
+ *
+ * @param {string} email
+ * @returns {string}
+ */
+export const normalizeEmail = (email) =>
+  typeof email === 'string' ? email.trim().toLowerCase() : '';
+
 /**
  * signToken — creates a signed JWT for a user id.
  * The token only carries the id (+ issued-at/expiry added by the library);
  * everything else is fetched fresh from the DB on each protected request.
+ * Algorithm and expiry are pinned here (HS256, 1h) regardless of env config.
  *
  * @param {string} id  The user's id.
  * @returns {string}   The signed token string.
  */
 export const signToken = (id) =>
-  jwt.sign({ id }, config.jwtSecret, { expiresIn: config.jwtExpiresIn });
+  jwt.sign({ id }, config.jwtSecret, {
+    expiresIn: TOKEN_TTL,
+    algorithm: TOKEN_ALGORITHM,
+  });
 
 /**
- * sendToken — sends the standard auth success response: { status, token, data: { user } }.
+ * sendToken — sends the legacy template auth success response:
+ * { status, token, data: { user } }. Kept only for the legacy
+ * /api/v1/users/* endpoints; the CONTEXT /auth endpoints send { token }.
  * Strips passwordHash defensively even if the caller fetched the full row.
  *
  * @param {object} user        User record (may contain passwordHash).
@@ -50,17 +76,19 @@ export const sendToken = (user, statusCode, res) => {
  * @param {string} password
  * @returns {Promise<string>} the hash to store in passwordHash.
  */
-export const hashPassword = (password) => bcrypt.hash(password, 12);
+export const hashPassword = (password) => bcrypt.hash(password, BCRYPT_COST);
 
 /**
  * correctPassword — compares a candidate password with a stored bcrypt hash.
- * (In Natours this was a Mongoose instance method; with Prisma records are
- * plain objects, so it is a standalone function.)
+ * Non-string candidates (malformed input that slipped past validation) fail
+ * closed instead of throwing.
  *
  * @returns {Promise<boolean>}
  */
 export const correctPassword = (candidate, hash) =>
-  bcrypt.compare(candidate, hash);
+  typeof candidate === 'string' && typeof hash === 'string'
+    ? bcrypt.compare(candidate, hash)
+    : Promise.resolve(false);
 
 /**
  * changedPasswordAfter — true if the password was changed AFTER this token was issued.

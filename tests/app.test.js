@@ -62,12 +62,12 @@ test('app basics (no DB required)', async (t) => {
   });
 
   try {
-    /** Unknown URL must produce our 404 AppError shape: { status: 'fail', message }. */
-    await t.test('unknown route returns 404 AppError', async () => {
+    /** Unknown URL must produce the unified error shape { error: { code, message } }. */
+    await t.test('unknown route returns 404 NOT_FOUND', async () => {
       const res = await request(server, 'GET', '/api/v1/does-not-exist');
       assert.equal(res.status, 404);
-      assert.equal(res.body.status, 'fail');
-      assert.match(res.body.message, /does-not-exist/);
+      assert.equal(res.body.error.code, 'NOT_FOUND');
+      assert.match(res.body.error.message, /does-not-exist/);
     });
 
     /** A body that is not valid JSON (non-breaking space) must yield the friendly 400. */
@@ -80,8 +80,10 @@ test('app basics (no DB required)', async (t) => {
       );
       assert.equal(res.status, 400);
       assert.deepEqual(res.body, {
-        status: 'fail',
-        message: 'Invalid JSON body. Use valid JSON with ordinary spaces.',
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Invalid JSON body. Use valid JSON with ordinary spaces.',
+        },
       });
     });
 
@@ -96,7 +98,8 @@ test('app basics (no DB required)', async (t) => {
           '{"name":"Bob","email":"bob@example.com"}',
         );
         assert.equal(res.status, 400);
-        assert.match(res.body.message, /name, email and password/);
+        assert.equal(res.body.error.code, 'VALIDATION_ERROR');
+        assert.match(res.body.error.message, /name, email and password/);
       },
     );
 
@@ -109,7 +112,8 @@ test('app basics (no DB required)', async (t) => {
         '{"email":"bob@example.com"}',
       );
       assert.equal(res.status, 400);
-      assert.match(res.body.message, /email and password/);
+      assert.equal(res.body.error.code, 'VALIDATION_ERROR');
+      assert.match(res.body.error.message, /email and password/);
     });
 
     /** The protect guard must reject requests that carry no Bearer token. */
@@ -120,7 +124,64 @@ test('app basics (no DB required)', async (t) => {
         '/api/v1/users/updatePassword',
       );
       assert.equal(res.status, 401);
-      assert.match(res.body.message, /not logged in/);
+      assert.equal(res.body.error.code, 'UNAUTHORIZED');
+      assert.match(res.body.error.message, /not logged in/);
+    });
+
+    /** /auth/register is Zod-validated before any DB access: missing password → 400. */
+    await t.test(
+      'register without password returns 400 before touching the DB',
+      async () => {
+        const res = await request(
+          server,
+          'POST',
+          '/auth/register',
+          '{"name":"Bob","email":"bob@example.com"}',
+        );
+        assert.equal(res.status, 400);
+        assert.equal(res.body.error.code, 'VALIDATION_ERROR');
+      },
+    );
+
+    /** strictObject must reject a client-supplied role (privilege escalation). */
+    await t.test('register with a role field returns 400', async () => {
+      const res = await request(
+        server,
+        'POST',
+        '/auth/register',
+        '{"name":"Bob","email":"bob@example.com","password":"Password123","role":"admin"}',
+      );
+      assert.equal(res.status, 400);
+      assert.equal(res.body.error.code, 'VALIDATION_ERROR');
+    });
+
+    /** Passwords over 72 bytes are rejected (bcrypt would silently truncate). */
+    await t.test('register with a >72-byte password returns 400', async () => {
+      const longPassword = 'a'.repeat(73);
+      const res = await request(
+        server,
+        'POST',
+        '/auth/register',
+        JSON.stringify({
+          name: 'Bob',
+          email: 'bob@example.com',
+          password: longPassword,
+        }),
+      );
+      assert.equal(res.status, 400);
+      assert.match(res.body.error.message, /72 bytes/);
+    });
+
+    /** Wrong-typed /auth/login input is a 400, also before any DB access. */
+    await t.test('login with a numeric email returns 400', async () => {
+      const res = await request(
+        server,
+        'POST',
+        '/auth/login',
+        '{"email":123,"password":"Password123"}',
+      );
+      assert.equal(res.status, 400);
+      assert.equal(res.body.error.code, 'VALIDATION_ERROR');
     });
   } finally {
     await new Promise((resolve) => {
