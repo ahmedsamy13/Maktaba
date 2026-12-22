@@ -1,6 +1,5 @@
 // Prisma schema — PostgreSQL (replaces the Mongoose userModel in Natours).
-// This template contains ONLY the User model (auth + authorization).
-// Add your own models here for a new project.
+// User (template, auth), plus the library models Book / Loan / Review.
 // NOTE: Pinned to Prisma 6.x on purpose. Prisma 7 moved the datasource URL
 // out of the schema and requires a driver adapter; 6.x keeps the simple
 //              url = env("DATABASE_URL")  setup used here.
@@ -36,6 +35,52 @@ model User {
   active               Boolean   @default(true) // soft-delete; login rejects inactive users
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
+  loans                Loan[]
+  reviews              Review[]
 
   @@map("users")
+}
+
+model Book {
+  id              String    @id @default(uuid())
+  title           String
+  author          String
+  isbn            String    @unique
+  publishedYear   Int
+  totalCopies     Int
+  availableCopies Int
+  deletedAt       DateTime?
+  loans           Loan[]
+  reviews         Review[]
+  createdAt       DateTime  @default(now())
+}
+
+model Loan {
+  id         String    @id @default(uuid())
+  userId     String
+  bookId     String
+  borrowedAt DateTime  @default(now())
+  dueAt      DateTime
+  returnedAt DateTime?
+  fine       Int       @default(0) // EGP
+  user       User      @relation(fields: [userId], references: [id])
+  book       Book      @relation(fields: [bookId], references: [id])
+
+  @@index([userId, returnedAt])
+  @@index([bookId])
+}
+
+// One review per user per book. Eligibility (the user must have loaned the
+// book) is enforced by the reviews endpoint in Phase 4, not by this schema.
+model Review {
+  id        String   @id @default(uuid())
+  rating    Int // 1-5, enforced by the Phase 1 constraints migration
+  comment   String
+  userId    String
+  bookId    String
+  user      User     @relation(fields: [userId], references: [id])
+  book      Book     @relation(fields: [bookId], references: [id])
+  createdAt DateTime @default(now())
+
+  @@unique([userId, bookId])
 }
