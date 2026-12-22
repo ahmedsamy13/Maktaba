@@ -5,10 +5,12 @@ import validateBody from '../validations/validateBody.js';
 import { createBookSchema } from '../validations/bookValidation.js';
 
 // Router for everything under /api/v1/books (mounted in app.js).
-// Deny by default: every route here needs a valid token, and writes are
-// admin-only. Input schemas live in validations/bookValidation.js.
+// Reads are public (CONTEXT §6); writes are deny-by-default (token + admin).
+// Input schemas live in validations/bookValidation.js.
 
 const router = express.Router();
+
+router.get('/:id', bookController.getBook);
 
 router.post(
   '/',

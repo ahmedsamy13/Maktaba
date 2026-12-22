@@ -1,5 +1,6 @@
 import prisma from '../config/prisma.js';
 import catchAsync from '../utils/catchAsync.js';
+import AppError from '../utils/AppError.js';
 
 // Fields safe to send to clients; the select is explicit so internal
 // columns can never leak through a future schema change.
@@ -38,4 +39,20 @@ export const createBook = catchAsync(async (req, res) => {
     select: BOOK_PUBLIC_SELECT,
   });
   return res.status(201).json({ status: 'success', data: { book } });
+});
+
+/**
+ * getBook — GET /api/v1/books/:id  (public)
+ * Returns one book by id. Soft-deleted books are hidden (AGENTS §6), so a
+ * deleted id is answered exactly like a missing one: 404 NOT_FOUND.
+ * Responds 200 { status: 'success', data: { book } }.
+ */
+export const getBook = catchAsync(async (req, res, next) => {
+  const book = await prisma.book.findFirst({
+    where: { id: req.params.id, deletedAt: null },
+    select: BOOK_PUBLIC_SELECT,
+  });
+  if (!book)
+    return next(new AppError(404, 'NOT_FOUND', 'No book found with that ID'));
+  return res.status(200).json({ status: 'success', data: { book } });
 });

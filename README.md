@@ -79,7 +79,7 @@ logged-in user's public profile (never the password hash):
 | Method | Path                | Access | Description                                            |
 | ------ | ------------------- | ------ | ------------------------------------------------------ |
 | GET    | `/api/v1/books`     | Public | List/search: `?search=&page=1&limit=20`                |
-| GET    | `/api/v1/books/:id` | Public | Book details                                           |
+| GET    | `/api/v1/books/:id` | Public | Book details (soft-deleted books → `404 NOT_FOUND`)    |
 | POST   | `/api/v1/books`     | Admin  | Add a book: `{ title, author, isbn, totalCopies }`     |
 | PATCH  | `/api/v1/books/:id` | Admin  | Update a book (including `totalCopies`)                |
 | DELETE | `/api/v1/books/:id` | Admin  | Soft-delete a book (rejected while copies are on loan) |
