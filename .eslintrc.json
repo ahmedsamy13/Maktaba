@@ -1,0 +1,24 @@
+{
+  "root": true,
+  "env": { "node": true, "es2022": true },
+  "parserOptions": { "ecmaVersion": "latest", "sourceType": "module" },
+  "extends": ["airbnb-base", "plugin:node/recommended", "plugin:prettier/recommended"],
+  "rules": {
+    "spaced-comment": "off",
+    "no-console": "warn",
+    "consistent-return": "off",
+    "func-names": "off",
+    "object-shorthand": "off",
+    "no-process-exit": "off",
+    "no-param-reassign": ["error", { "props": true, "ignorePropertyModificationsFor": ["req", "res"] }],
+    "no-underscore-dangle": "off",
+    "class-methods-use-this": "off",
+    "prefer-destructuring": ["error", { "object": true, "array": false }],
+    "no-unused-vars": ["error", { "argsIgnorePattern": "req|res|next|val" }],
+    "import/no-dynamic-require": "off",
+    "import/extensions": ["error", "always", { "js": "always" }],
+    "global-require": "off",
+    "node/no-unsupported-features/es-syntax": "off"
+  },
+  "ignorePatterns": ["node_modules/", "prisma/migrations/"]
+}
