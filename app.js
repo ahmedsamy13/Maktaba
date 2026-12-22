@@ -4,6 +4,7 @@ import { config } from './config/env.js';
 import AppError from './utils/AppError.js';
 import errorController from './controllers/errorController.js';
 import userRouter from './routes/userRoutes.js';
+import authRouter from './routes/authRoutes.js';
 
 /**
  * app.js — builds the Express application WITHOUT listening on a port.
@@ -25,13 +26,21 @@ app.use((req, res, next) => {
   next();
 });
 
-// Routes: everything user/auth lives under /api/v1/users (see routes/userRoutes.js)
+// Routes: CONTEXT auth under /auth; legacy template user routes under
+// /api/v1/users (kept by owner decision — see routes/userRoutes.js).
+app.use('/auth', authRouter);
 app.use('/api/v1/users', userRouter);
 
 // Catch-all for unmatched URLs: turns "no such route" into a 404 AppError
 // that flows through the same errorController as every other error.
 app.all('*', (req, res, next) => {
-  next(new AppError(`${req.originalUrl} does not exist on this server.`, 404));
+  next(
+    new AppError(
+      404,
+      'NOT_FOUND',
+      `${req.originalUrl} does not exist on this server.`,
+    ),
+  );
 });
 
 // Final error handler — must be registered LAST so it catches errors from all above.

@@ -1,13 +1,14 @@
 import express from 'express';
 import * as authController from '../controllers/authController.js';
 import * as userController from '../controllers/userController.js';
+import { authRateLimiter } from '../utils/rateLimit.js';
 
 // Router for everything under /api/v1/users (mounted in app.js).
 const router = express.Router();
 
 // --- Public auth routes (no token needed) ---
-router.post('/signup', authController.signup);
-router.post('/login', authController.login);
+router.post('/signup', authRateLimiter, authController.signup);
+router.post('/login', authRateLimiter, authController.loginLegacy);
 router.post('/forgotPassword', authController.forgotPassword);
 router.patch('/resetPassword/:token', authController.resetPassword);
 
