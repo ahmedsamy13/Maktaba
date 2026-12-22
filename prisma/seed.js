@@ -13,17 +13,17 @@ async function main() {
   // Change this password immediately if you seed a non-local database!
   const adminPassword = process.env.SEED_ADMIN_PASSWORD || 'Admin123!';
   await prisma.user.upsert({
-    where: { email: 'admin@example.com' },
+    where: { email: 'smsm@admin.com' },
     update: {},
     create: {
-      name: 'Template Admin',
-      email: 'admin@example.com',
+      name: 'Admin',
+      email: 'smsm@admin.com',
       role: 'admin',
       passwordHash: await bcrypt.hash(adminPassword, 12),
     },
   });
   console.log(
-    'Seeded admin user: admin@example.com (password from SEED_ADMIN_PASSWORD or "Admin123!")',
+    'Seeded admin user: smsm@admin.com (password from SEED_ADMIN_PASSWORD or "Admin123!")',
   );
 }
 
