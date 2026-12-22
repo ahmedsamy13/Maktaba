@@ -201,6 +201,42 @@ test('app basics (no DB required)', async (t) => {
       assert.equal(res.body.error.code, 'VALIDATION_ERROR');
     });
 
+    /** ?limit is capped at 100 by the query schema (rejected before any DB access). */
+    await t.test('GET /api/v1/books?limit=1000 returns 400', async () => {
+      const res = await request(server, 'GET', '/api/v1/books?limit=1000');
+      assert.equal(res.status, 400);
+      assert.equal(res.body.error.code, 'VALIDATION_ERROR');
+      assert.match(res.body.error.message, /cannot exceed 100/);
+    });
+
+    /** Only whitelisted fields may be used for sorting. */
+    await t.test(
+      'GET /api/v1/books?sort=passwordHash returns 400',
+      async () => {
+        const res = await request(
+          server,
+          'GET',
+          '/api/v1/books?sort=passwordHash',
+        );
+        assert.equal(res.status, 400);
+        assert.equal(res.body.error.code, 'VALIDATION_ERROR');
+      },
+    );
+
+    /** Non-numeric pagination values are rejected. */
+    await t.test('GET /api/v1/books?page=abc returns 400', async () => {
+      const res = await request(server, 'GET', '/api/v1/books?page=abc');
+      assert.equal(res.status, 400);
+      assert.equal(res.body.error.code, 'VALIDATION_ERROR');
+    });
+
+    /** strictObject: unknown query parameters are rejected. */
+    await t.test('GET /api/v1/books?unknown=1 returns 400', async () => {
+      const res = await request(server, 'GET', '/api/v1/books?unknown=1');
+      assert.equal(res.status, 400);
+      assert.equal(res.body.error.code, 'VALIDATION_ERROR');
+    });
+
     /** Wrong-typed /api/v1/auth/login input is a 400, also before any DB access. */
     await t.test('login with a numeric email returns 400', async () => {
       const res = await request(
