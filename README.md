@@ -1,108 +1,123 @@
-# Maktaba (Shelfy) — Library System API
+# Maktaba — Library System API
 
-A REST API for a small library: members search, borrow and return books, and
-the admin manages books and tracks overdue loans. Backend only.
+Maktaba is a REST API for a small library. Members browse and search books,
+borrow and return them, and track their own loans and fines. The admin
+manages the book catalog and follows up on all loans, especially overdue
+ones.
 
-- `CONTEXT.md` (project brief, held by the owner) defines **what** to build.
-- `AGENTS.md` defines **how** it is built (architecture, security, phases).
+## Roles
 
-## Status
+| Role   | Permissions                                                    |
+| ------ | -------------------------------------------------------------- |
+| Guest  | Browse and search books, register an account                   |
+| Member | Borrow books, return their own books, view own loans and fines |
+| Admin  | Add, edit and delete books, view all loans and overdue ones    |
 
-| Phase                                                                                                  | State                                                |
-| ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
-| Auth — register, login/JWT, protect + role middleware                                                  | ✅ Implemented                                       |
-| Database — initial migration (`users` table)                                                           | ✅ Applied (`prisma/migrations/20261222174237_init`) |
-| Phase 0 foundation upgrades (Express 5, Zod env validation, `/health`, helmet/CORS, structured logger) | ⏳ Planned                                           |
-| Phase 1 library schema (`Book`, `Loan`, `MEMBER`/`ADMIN` roles, constraints migration)                 | ⏳ Planned                                           |
-| Phase 3 Books CRUD                                                                                     | ⏳ Planned                                           |
-| Phase 4 Loans (borrow/return, fines, concurrency)                                                      | ⏳ Planned                                           |
-| Phase 5 Release (docs, CI, deploy, `npm audit`)                                                        | ⏳ Planned                                           |
+## Borrowing rules
 
-The current schema is still the template `User` model, so a self-registered
-user gets the template `user` role (the future `MEMBER`). Admins come from
-the seed only (`npm run db:seed`).
+- A loan lasts **14 days**.
+- A member can have at most **3 open loans** at a time.
+- A member with an overdue book cannot borrow.
+- A member cannot borrow the same book twice at the same time.
+- A book with no available copies cannot be borrowed.
+- Returning late costs **5 EGP per day** (any part of a day counts as a
+  full day), calculated on return.
+- A book with copies on loan cannot be deleted; deletion is a soft delete.
+- When `totalCopies` changes, `availableCopies` changes by the same amount
+  and can never go below the number of copies currently on loan.
 
-## Quick start (Windows / PowerShell)
+## Authentication
 
-Prerequisites: Node.js LTS, PostgreSQL.
+Register or log in to receive a JWT, then send it on protected requests:
 
-```powershell
-cd D:\backend projects\maktaba
-# 1. Create the database (once):
-#    psql -U postgres -c "CREATE DATABASE maktaba;"
-# 2. Create .env in the project root with the variables below.
-npm install
-npm run db:migrate        # applies prisma/migrations; first run creates the tables
-npm run db:seed           # optional: seeded admin (password: SEED_ADMIN_PASSWORD or Admin123!)
-npm run dev               # http://localhost:<PORT from .env, default 3000>
+```http
+Authorization: Bearer <token>
 ```
 
-## Environment variables
-
-Create `.env` manually (it is gitignored — never commit it):
-
-```ini
-NODE_ENV=development
-PORT=3000
-DATABASE_URL="postgresql://postgres:postgres@localhost:5432/maktaba"
-JWT_SECRET=<at least 32 random characters — generate below>
-```
-
-`JWT_SECRET` generation:
-
-```powershell
-node --input-type=module -e "import crypto from 'node:crypto'; console.log(crypto.randomBytes(64).toString('hex'))"
-```
-
-Optional: `SEED_ADMIN_PASSWORD` (seed only) and `EMAIL_*` (legacy
-forgot-password endpoint only). JWT expiry/algorithm are pinned in code
-(1h / HS256), not configurable via env.
+The token carries only the user id; the role is loaded from the database on
+every protected request. Registration always creates a `MEMBER` account —
+admins are created by the seed only.
 
 ## API
 
-### Implemented (Auth)
+Base URL: `http://localhost:3000`
 
-| Method                            | Path                                                          | Access | Description                                                                               |
-| --------------------------------- | ------------------------------------------------------------- | ------ | ----------------------------------------------------------------------------------------- |
-| POST                              | `/auth/register`                                              | Guest  | `{ name, email, password }` → `201 { token, user }`. Role is never taken from the client. |
-| POST                              | `/auth/login`                                                 | Guest  | `{ email, password }` → `200 { token }`                                                   |
-| PATCH                             | `/api/v1/users/updatePassword`                                | Member | Legacy template endpoint (kept): change password with a valid token                       |
-| GET / PATCH / DELETE              | `/api/v1/users/me`, `/updateMe`, `/deleteMe`                  | Member | Legacy template self-service endpoints                                                    |
-| POST                              | `/api/v1/users/forgotPassword`, PATCH `/resetPassword/:token` | Guest  | Legacy template password-reset flow                                                       |
-| GET / POST / GET / PATCH / DELETE | `/api/v1/users`, `/api/v1/users/:id`                          | Admin  | Legacy template user administration                                                       |
+### Auth
 
-`/auth` routes are rate-limited (20 attempts / 15 min / IP → `429 RATE_LIMITED`).
-Passwords: bcrypt cost 12, 8+ characters, at most 72 bytes. Emails are stored
-trimmed and lowercase. `passwordHash` is never returned.
+| Method | Path             | Access | Description                                 |
+| ------ | ---------------- | ------ | ------------------------------------------- |
+| POST   | `/auth/register` | Guest  | Register: `{ name, email, password }`       |
+| POST   | `/auth/login`    | Guest  | Log in: `{ email, password }` → `{ token }` |
 
-### Planned (per CONTEXT — not implemented yet)
+```bash
+curl -X POST http://localhost:3000/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"member@example.com","password":"Password123"}'
+```
 
-| Method | Path                | Access         | Description                            |
-| ------ | ------------------- | -------------- | -------------------------------------- |
-| GET    | `/books`            | Public         | `?search=&page=1&limit=20`             |
-| GET    | `/books/:id`        | Public         | Book details                           |
-| POST   | `/books`            | Admin          | `{ title, author, isbn, totalCopies }` |
-| PATCH  | `/books/:id`        | Admin          | Update                                 |
-| DELETE | `/books/:id`        | Admin          | Soft delete                            |
-| POST   | `/loans`            | Member         | `{ bookId }`                           |
-| POST   | `/loans/:id/return` | Owner or Admin | Return a book                          |
-| GET    | `/me/loans`         | Member         | My loans                               |
-| GET    | `/loans`            | Admin          | `?status=active\|overdue\|returned`    |
+```json
+{ "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." }
+```
 
-### Target business rules (CONTEXT §4)
+### Books
 
-1. A loan lasts 14 days. 2. At most 3 open loans per member.
-2. A member with an overdue book cannot borrow.
-3. A member cannot borrow the same book twice at the same time.
-4. `availableCopies = 0` cannot be borrowed.
-5. Fine: 5 EGP per late day (any part of a day counts), calculated on return.
-6. A book with copies on loan cannot be deleted (soft delete).
-7. `totalCopies` changes shift `availableCopies` equally, never below 0 or
-   below the number on loan (`BOOK_ON_LOAN`).
+| Method | Path         | Access | Description                                            |
+| ------ | ------------ | ------ | ------------------------------------------------------ |
+| GET    | `/books`     | Public | List/search: `?search=&page=1&limit=20`                |
+| GET    | `/books/:id` | Public | Book details                                           |
+| POST   | `/books`     | Admin  | Add a book: `{ title, author, isbn, totalCopies }`     |
+| PATCH  | `/books/:id` | Admin  | Update a book (including `totalCopies`)                |
+| DELETE | `/books/:id` | Admin  | Soft-delete a book (rejected while copies are on loan) |
+
+```json
+{
+  "id": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+  "title": "The Hobbit",
+  "author": "J. R. R. Tolkien",
+  "isbn": "9780261102217",
+  "totalCopies": 3,
+  "availableCopies": 2,
+  "createdAt": "2026-12-22T10:00:00.000Z"
+}
+```
+
+List responses use `{ data, meta: { page, limit, total } }` with a stable
+sort order. `limit` is capped at 100.
+
+### Loans
+
+| Method | Path                | Access      | Description                                                |
+| ------ | ------------------- | ----------- | ---------------------------------------------------------- |
+| POST   | `/loans`            | Member      | Borrow a book: `{ bookId }` → loan with `dueAt` = +14 days |
+| POST   | `/loans/:id/return` | Owner/Admin | Return a book; calculates the fine for late returns        |
+| GET    | `/me/loans`         | Member      | My loans (active, overdue and returned, with fines)        |
+| GET    | `/loans`            | Admin       | All loans: `?status=active\|overdue\|returned`             |
+
+```bash
+curl -X POST http://localhost:3000/loans \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{"bookId":"9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"}'
+```
+
+```json
+{
+  "id": "b2c3d4e5-1111-4222-8333-944455556666",
+  "userId": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
+  "bookId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+  "borrowedAt": "2026-12-22T10:00:00.000Z",
+  "dueAt": "2027-01-05T10:00:00.000Z",
+  "returnedAt": null,
+  "fine": 0
+}
+```
+
+A member only ever sees and returns their own loans — another member's loan
+is answered with `404 NOT_FOUND`.
 
 ## Errors
 
-All errors use the unified shape:
+Every error uses the same shape:
 
 ```json
 { "error": { "code": "NO_COPIES", "message": "No copies available" } }
@@ -115,37 +130,5 @@ All errors use the unified shape:
 | 403    | `FORBIDDEN`                                                                                                                   |
 | 404    | `NOT_FOUND`                                                                                                                   |
 | 409    | `EMAIL_TAKEN`, `ISBN_TAKEN`, `NO_COPIES`, `LOAN_LIMIT`, `HAS_OVERDUE`, `ALREADY_BORROWED`, `ALREADY_RETURNED`, `BOOK_ON_LOAN` |
-| 429    | `RATE_LIMITED`                                                                                                                |
+| 429    | `RATE_LIMITED` (too many attempts, mainly on `/auth`)                                                                         |
 | 500    | `INTERNAL_ERROR`                                                                                                              |
-
-## Scripts
-
-`npm run dev|start` · `npm test` · `npm run lint|format` ·
-`npm run db:migrate|db:seed|db:studio|db:validate|db:format`
-
-Tests are DB-free (`node --test`): they cover routing, the unified error
-shape, and `/auth` validation that runs before any database access.
-DB-backed auth paths were smoke-tested manually against the local database.
-
-## Project structure
-
-```
-app.js                  Express app only (no listen) — tests import this
-server.js               Env validation, DB connect, listen, graceful shutdown
-config/env.js           Env loading/validation (fails fast at startup)
-config/prisma.js        Singleton PrismaClient
-routes/authRoutes.js    /auth routes (register, login)
-routes/userRoutes.js    Legacy /api/v1/users routes
-controllers/            authController, userController, errorController
-utils/                  AppError, catchAsync, validate (Zod), rateLimit, authUtils, email
-prisma/schema.prisma    Current: template User model (library schema planned)
-prisma/migrations/      Applied migrations (init)
-tests/                  node:test suites
-```
-
-## Stack
-
-Current: JavaScript (ES modules), Express 4, Prisma 6, PostgreSQL, Zod,
-express-rate-limit, jsonwebtoken, bcryptjs, ESLint + Prettier.
-Target versions (Express 5, Prisma 8 RC, Vitest/Supertest, …) are listed in
-`AGENTS.md` §2 and land with Phase 0/1 — see Status above.
