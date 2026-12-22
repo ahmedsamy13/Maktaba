@@ -110,6 +110,35 @@ export const createBookSchema = z.strictObject({
     .max(MAX_TOTAL_COPIES, 'Total copies is too large'),
 });
 
+// PATCH body: every field optional (partial update), but at least one must be
+// present. strictObject keeps availableCopies/deletedAt out of the client's
+// reach — the server derives availableCopies from totalCopies.
+export const updateBookSchema = z
+  .strictObject({
+    title: z
+      .string()
+      .trim()
+      .min(1, 'Title cannot be empty')
+      .max(200)
+      .optional(),
+    author: z
+      .string()
+      .trim()
+      .min(1, 'Author cannot be empty')
+      .max(100)
+      .optional(),
+    isbn: isbnSchema.optional(),
+    publishedYear: publishedYearSchema.optional(),
+    totalCopies: z
+      .int('Total copies must be an integer')
+      .min(0, 'Total copies cannot be negative')
+      .max(MAX_TOTAL_COPIES, 'Total copies is too large')
+      .optional(),
+  })
+  .refine((data) => Object.keys(data).length > 0, {
+    message: 'Provide at least one field to update',
+  });
+
 export const bookSortSchema = z
   .string()
   .trim()

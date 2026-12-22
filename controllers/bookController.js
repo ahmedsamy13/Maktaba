@@ -137,6 +137,88 @@ export const createBook = catchAsync(async (req, res) => {
 });
 
 /**
+ * updateBook — PATCH /api/v1/books/:id  (admin only, enforced in bookRoutes)
+ * Runs in ONE transaction that first locks the book row (SELECT ... FOR UPDATE,
+ * parameterized), so concurrent copy changes serialize instead of racing.
+ * availableCopies moves by the SAME delta as totalCopies (CONTEXT §4 rule 8);
+ * reducing totalCopies below the number on loan is refused with
+ * 409 BOOK_ON_LOAN. A duplicate ISBN surfaces as 409 ISBN_TAKEN (P2002).
+ * Soft-deleted books are treated as missing → 404 NOT_FOUND.
+ * Responds 200 { status: 'success', data: { book } }.
+ */
+export const updateBook = catchAsync(async (req, res, next) => {
+  const { id } = req.params;
+  const { title, author, isbn, publishedYear, totalCopies } = req.body;
+
+  const book = await prisma.$transaction(async (tx) => {
+    // Lock order (AGENTS §6): this endpoint touches only the book row.
+    await tx.$queryRaw`SELECT id FROM "Book" WHERE id = ${id} FOR UPDATE`;
+    const existing = await tx.book.findFirst({
+      where: { id, deletedAt: null },
+    });
+    if (!existing)
+      throw new AppError(404, 'NOT_FOUND', 'No book found with that ID');
+
+    const data = { title, author, isbn, publishedYear };
+    if (totalCopies !== undefined && totalCopies !== existing.totalCopies) {
+      const delta = totalCopies - existing.totalCopies;
+      const nextAvailableCopies = existing.availableCopies + delta;
+      if (nextAvailableCopies < 0)
+        throw new AppError(
+          409,
+          'BOOK_ON_LOAN',
+          'Cannot reduce total copies below the number currently on loan',
+        );
+      data.totalCopies = totalCopies;
+      data.availableCopies = nextAvailableCopies;
+    }
+
+    return tx.book.update({
+      where: { id },
+      data,
+      select: BOOK_PUBLIC_SELECT,
+    });
+  });
+
+  return res.status(200).json({ status: 'success', data: { book } });
+});
+
+/**
+ * deleteBook — DELETE /api/v1/books/:id  (admin only, enforced in bookRoutes)
+ * Soft delete in ONE transaction that locks the book row first. A book with
+ * any open loan (returnedAt = null) is refused with 409 BOOK_ON_LOAN; the
+ * row is kept and only deletedAt is stamped, so it disappears from every
+ * public read while loan history stays intact.
+ * Responds 204 with no body; a missing/already deleted book is 404 NOT_FOUND.
+ */
+export const deleteBook = catchAsync(async (req, res, next) => {
+  const { id } = req.params;
+
+  await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "Book" WHERE id = ${id} FOR UPDATE`;
+    const existing = await tx.book.findFirst({
+      where: { id, deletedAt: null },
+    });
+    if (!existing)
+      throw new AppError(404, 'NOT_FOUND', 'No book found with that ID');
+
+    const openLoans = await tx.loan.count({
+      where: { bookId: id, returnedAt: null },
+    });
+    if (openLoans > 0)
+      throw new AppError(
+        409,
+        'BOOK_ON_LOAN',
+        'Cannot delete a book with copies on loan',
+      );
+
+    await tx.book.update({ where: { id }, data: { deletedAt: new Date() } });
+  });
+
+  return res.status(204).json({ status: 'success', data: null });
+});
+
+/**
  * getBook — GET /api/v1/books/:id  (public)
  * Returns one book by id. Soft-deleted books are hidden (AGENTS §6), so a
  * deleted id is answered exactly like a missing one: 404 NOT_FOUND.

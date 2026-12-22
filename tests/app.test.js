@@ -237,6 +237,30 @@ test('app basics (no DB required)', async (t) => {
       assert.equal(res.body.error.code, 'VALIDATION_ERROR');
     });
 
+    /** Admin-only writes must reject anonymous callers before any DB access. */
+    await t.test(
+      'PATCH /api/v1/books/:id without a token returns 401',
+      async () => {
+        const res = await request(
+          server,
+          'PATCH',
+          '/api/v1/books/some-id',
+          '{"title":"X"}',
+        );
+        assert.equal(res.status, 401);
+        assert.equal(res.body.error.code, 'UNAUTHORIZED');
+      },
+    );
+
+    await t.test(
+      'DELETE /api/v1/books/:id without a token returns 401',
+      async () => {
+        const res = await request(server, 'DELETE', '/api/v1/books/some-id');
+        assert.equal(res.status, 401);
+        assert.equal(res.body.error.code, 'UNAUTHORIZED');
+      },
+    );
+
     /** Wrong-typed /api/v1/auth/login input is a 400, also before any DB access. */
     await t.test('login with a numeric email returns 400', async () => {
       const res = await request(

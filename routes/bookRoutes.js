@@ -6,6 +6,7 @@ import validateQuery from '../validations/validateQuery.js';
 import {
   createBookSchema,
   getAllBooksQuerySchema,
+  updateBookSchema,
 } from '../validations/bookValidation.js';
 
 // Router for everything under /api/v1/books (mounted in app.js).
@@ -28,6 +29,21 @@ router.post(
   authController.restrictTo('admin'),
   validateBody(createBookSchema),
   bookController.createBook,
+);
+
+router.patch(
+  '/:id',
+  authController.protect,
+  authController.restrictTo('admin'),
+  validateBody(updateBookSchema),
+  bookController.updateBook,
+);
+
+router.delete(
+  '/:id',
+  authController.protect,
+  authController.restrictTo('admin'),
+  bookController.deleteBook,
 );
 
 export default router;
