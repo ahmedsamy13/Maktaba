@@ -44,10 +44,10 @@ Base URL: `http://localhost:3000`
 
 ### Auth
 
-| Method | Path                    | Access | Description                                 |
-| ------ | ----------------------- | ------ | ------------------------------------------- |
-| POST   | `/api/v1/auth/register` | Guest  | Register: `{ name, email, password }`       |
-| POST   | `/api/v1/auth/login`    | Guest  | Log in: `{ email, password }` → `{ token }` |
+| Method | Path                    | Access | Description                                                         |
+| ------ | ----------------------- | ------ | ------------------------------------------------------------------- |
+| POST   | `/api/v1/auth/register` | Guest  | Register: `{ name, email, password, confirmPassword }` (must match) |
+| POST   | `/api/v1/auth/login`    | Guest  | Log in: `{ email, password }` → `{ token }`                         |
 
 ```bash
 curl -X POST http://localhost:3000/api/v1/auth/login \

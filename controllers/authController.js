@@ -58,9 +58,10 @@ const authenticateUser = async (email, password) => {
 };
 
 /**
- * register — POST /api/v1/auth/register  { name, email, password }  (CONTEXT §6)
+ * register — POST /api/v1/auth/register  { name, email, password, confirmPassword }
  * Body arrives Zod-validated (strictObject: a `role` field is rejected, so
- * privilege escalation via the body is impossible). Role is never taken
+ * privilege escalation via the body is impossible; `confirmPassword` is
+ * checked against `password` by the schema and never stored). Role is never taken
  * from the client: the database default applies (template `user` role;
  * becomes MEMBER with the Phase 1 schema). Duplicate emails surface from
  * the unique constraint as 409 EMAIL_TAKEN via errorController (P2002),

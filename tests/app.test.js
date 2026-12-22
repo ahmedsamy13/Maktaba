@@ -149,7 +149,7 @@ test('app basics (no DB required)', async (t) => {
         server,
         'POST',
         '/api/v1/auth/register',
-        '{"name":"Bob","email":"bob@example.com","password":"Password123","role":"admin"}',
+        '{"name":"Bob","email":"bob@example.com","password":"Password123","confirmPassword":"Password123","role":"admin"}',
       );
       assert.equal(res.status, 400);
       assert.equal(res.body.error.code, 'VALIDATION_ERROR');
@@ -166,10 +166,39 @@ test('app basics (no DB required)', async (t) => {
           name: 'Bob',
           email: 'bob@example.com',
           password: longPassword,
+          confirmPassword: longPassword,
         }),
       );
       assert.equal(res.status, 400);
       assert.match(res.body.error.message, /72 bytes/);
+    });
+
+    /** confirmPassword must match password — mismatch is a 400 before any DB access. */
+    await t.test(
+      'register with mismatched confirmPassword returns 400',
+      async () => {
+        const res = await request(
+          server,
+          'POST',
+          '/api/v1/auth/register',
+          '{"name":"Bob","email":"bob@example.com","password":"Password123","confirmPassword":"Different123"}',
+        );
+        assert.equal(res.status, 400);
+        assert.equal(res.body.error.code, 'VALIDATION_ERROR');
+        assert.match(res.body.error.message, /not the same/);
+      },
+    );
+
+    /** confirmPassword is required on register. */
+    await t.test('register without confirmPassword returns 400', async () => {
+      const res = await request(
+        server,
+        'POST',
+        '/api/v1/auth/register',
+        '{"name":"Bob","email":"bob@example.com","password":"Password123"}',
+      );
+      assert.equal(res.status, 400);
+      assert.equal(res.body.error.code, 'VALIDATION_ERROR');
     });
 
     /** Wrong-typed /api/v1/auth/login input is a 400, also before any DB access. */

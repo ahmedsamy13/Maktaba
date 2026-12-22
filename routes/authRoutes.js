@@ -18,11 +18,19 @@ const registerPasswordSchema = z
 
 // strictObject rejects unknown fields, so a client-supplied `role` is a 400
 // instead of being silently dropped or, worse, stored.
-const registerSchema = z.strictObject({
-  name: z.string().trim().min(1, 'Name is required').max(100),
-  email: emailSchema,
-  password: registerPasswordSchema,
-});
+// confirmPassword is required and must match password; it is compared here
+// and never stored or passed to Prisma.
+const registerSchema = z
+  .strictObject({
+    name: z.string().trim().min(1, 'Name is required').max(100),
+    email: emailSchema,
+    password: registerPasswordSchema,
+    confirmPassword: z.string().min(1, 'Confirm password is required'),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: 'Passwords are not the same',
+    path: ['confirmPassword'],
+  });
 
 const loginSchema = z.strictObject({
   email: emailSchema,
