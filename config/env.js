@@ -44,7 +44,7 @@ const validateEnv = () => {
     throw new Error(
       `Missing/invalid environment variables: ${missing.join(
         ', ',
-      )}. Copy .env.example to .env and fill it in.`,
+      )}. Create a .env file (see README) and fill it in.`,
     );
   }
   if (!['development', 'production', 'test'].includes(config.env)) {
