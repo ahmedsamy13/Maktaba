@@ -11,7 +11,6 @@ import {
   DUMMY_PASSWORD_HASH,
   TOKEN_ALGORITHM,
   normalizeEmail,
-  signToken,
   sendToken,
   hashPassword,
   correctPassword,
@@ -42,8 +41,9 @@ const validatePasswordPair = (password, confirmPassword) => {
  * authenticateUser — loads a user by normalized email and verifies the
  * password. Always runs a bcrypt compare (against DUMMY_PASSWORD_HASH when
  * the account does not exist) so timing does not reveal registered emails.
- * Returns the full user row on success, null on any failure — callers send
- * one generic 401 for every failure mode.
+ * Returns only the public fields (USER_PUBLIC_SELECT) on success — password
+ * and reset-token fields never leave this function — or null on any failure;
+ * callers send one generic 401 for every failure mode.
  *
  * @param {string} email     Already-normalized email.
  * @param {string} password  Candidate password.
@@ -54,7 +54,9 @@ const authenticateUser = async (email, password) => {
   const hashToCheck = user?.passwordHash ?? DUMMY_PASSWORD_HASH;
   const passwordMatches = await correctPassword(password, hashToCheck);
   if (!user || !user.active || !passwordMatches) return null;
-  return user;
+  return Object.fromEntries(
+    Object.entries(user).filter(([field]) => field in USER_PUBLIC_SELECT),
+  );
 };
 
 /**
@@ -66,7 +68,8 @@ const authenticateUser = async (email, password) => {
  * becomes MEMBER with the Phase 1 schema). Duplicate emails surface from
  * the unique constraint as 409 EMAIL_TAKEN via errorController (P2002),
  * which also covers the two-requests-at-once race.
- * Responds 201 { token, user } with public fields only.
+ * Responds like Natours signup (owner decision): 201
+ * { status: 'success', token, data: { user } } with public fields only.
  */
 export const register = catchAsync(async (req, res) => {
   const { name, email, password } = req.body;
@@ -78,20 +81,22 @@ export const register = catchAsync(async (req, res) => {
     },
     select: USER_PUBLIC_SELECT,
   });
-  return res.status(201).json({ token: signToken(newUser.id), user: newUser });
+  return sendToken(newUser, 201, res);
 });
 
 /**
- * login — POST /api/v1/auth/login  { email, password }  (CONTEXT §6) → { token }
+ * login — POST /api/v1/auth/login  { email, password }
  * Body arrives Zod-validated (email trimmed/lowercased). Every credential
  * failure is the same 401 UNAUTHORIZED message.
+ * Responds like Natours signup (owner decision, instead of token-only):
+ * 200 { status: 'success', token, data: { user } } with public fields only.
  */
 export const login = catchAsync(async (req, res, next) => {
   const { email, password } = req.body;
   const user = await authenticateUser(email, password);
   if (!user)
     return next(new AppError(401, 'UNAUTHORIZED', 'Invalid email or password'));
-  return res.status(200).json({ token: signToken(user.id) });
+  return sendToken(user, 200, res);
 });
 
 /**

@@ -47,7 +47,7 @@ Base URL: `http://localhost:3000`
 | Method | Path                    | Access | Description                                                         |
 | ------ | ----------------------- | ------ | ------------------------------------------------------------------- |
 | POST   | `/api/v1/auth/register` | Guest  | Register: `{ name, email, password, confirmPassword }` (must match) |
-| POST   | `/api/v1/auth/login`    | Guest  | Log in: `{ email, password }` → `{ token }`                         |
+| POST   | `/api/v1/auth/login`    | Guest  | Log in: `{ email, password }` → `{ status, token, data: { user } }` |
 
 ```bash
 curl -X POST http://localhost:3000/api/v1/auth/login \
@@ -55,8 +55,23 @@ curl -X POST http://localhost:3000/api/v1/auth/login \
   -d '{"email":"member@example.com","password":"Password123"}'
 ```
 
+Both register and login answer in the same shape — the token plus the
+logged-in user's public profile (never the password hash):
+
 ```json
-{ "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." }
+{
+  "status": "success",
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "data": {
+    "user": {
+      "id": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
+      "name": "Ahmed Samy",
+      "email": "ahmed@example.com",
+      "role": "user",
+      "createdAt": "2026-12-22T10:00:00.000Z"
+    }
+  }
+}
 ```
 
 ### Books

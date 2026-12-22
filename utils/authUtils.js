@@ -51,10 +51,11 @@ export const signToken = (id) =>
   });
 
 /**
- * sendToken — sends the legacy template auth success response:
- * { status, token, data: { user } }. Kept only for the legacy
- * /api/v1/users/* endpoints; the CONTEXT /auth endpoints send { token }.
- * Strips passwordHash defensively even if the caller fetched the full row.
+ * sendToken — sends the Natours-style auth success response:
+ * { status: 'success', token, data: { user } }. Used by /api/v1/auth/*
+ * (owner decision: token plus public user, not token-only) and by the
+ * legacy /api/v1/users/* endpoints. Callers pass public fields only;
+ * passwordHash is stripped defensively even if a full row slips through.
  *
  * @param {object} user        User record (may contain passwordHash).
  * @param {number} statusCode  201 on signup, 200 on login/reset/update.
