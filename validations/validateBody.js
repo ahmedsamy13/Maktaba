@@ -1,4 +1,4 @@
-import AppError from './AppError.js';
+import AppError from '../utils/AppError.js';
 
 /**
  * validateBody — middleware factory: parses req.body with a Zod schema
@@ -10,16 +10,16 @@ import AppError from './AppError.js';
  * @param {object} schema  Zod schema for the request body.
  * @returns {Function} Express middleware.
  */
-const validateBody = (schema) => (req, res, next) => {
-  const parsed = schema.safeParse(req.body ?? {});
-  if (!parsed.success) {
-    const message = parsed.error.issues
-      .map((issue) => issue.message)
-      .join('; ');
-    return next(new AppError(400, 'VALIDATION_ERROR', message));
-  }
-  req.body = parsed.data;
-  return next();
-};
+const validateBody =
+  (schema) =>
+  (req, res, next) => {
+    const parsed = schema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      const message = parsed.error.issues.map((issue) => issue.message).join('; ');
+      return next(new AppError(400, 'VALIDATION_ERROR', message));
+    }
+    req.body = parsed.data;
+    return next();
+  };
 
 export default validateBody;
