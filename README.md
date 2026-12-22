@@ -498,6 +498,228 @@ git commit -m "Add posts feature"
 git push
 ```
 
+### Worked example: adding a `Product` feature (with its migration)
+
+This is B1–B9 applied to one concrete feature. Follow it top to bottom
+whenever you add a model-backed feature. **Nothing in this example exists
+in the code yet** — it is the exact recipe to create it.
+
+**Step 1 — Contract.** Decide and write down:
+
+| Endpoint | Who | Body / notes |
+|---|---|---|
+| `POST /api/v1/products` | logged-in (`protect`) | `{ name, description?, priceCents, stock?, imageUrl? }` → 201 |
+| `GET /api/v1/products` | public | list, newest first |
+| `GET /api/v1/products/:id` | public | one product, 404 if missing |
+| `PATCH /api/v1/products/:id` | token owner only | partial update |
+| `DELETE /api/v1/products/:id` | owner **or** `admin` | hard delete |
+
+Rules decided here: `priceCents` is an integer (money in cents, no floats);
+the owner is always taken from the JWT (`req.user.id`), never from the body;
+only the owner (or an admin) may edit/delete.
+
+**Step 2 — Env vars.** This feature needs none. If yours does, add it to
+`config/env.js` + `.env` + the env table first (see B2), before any code.
+
+**Step 3 — Schema (`prisma/schema.prisma`).** Add `products Product[]`
+inside `model User`, then append:
+
+```prisma
+model Product {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String?
+  priceCents  Int
+  stock       Int      @default(0)
+  imageUrl    String?
+  ownerId     String
+  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([createdAt])
+  @@map("products")
+}
+```
+
+**Step 4 — Generate the migration (this is the part people skip).**
+A migration is generated SQL that creates/changes tables. Prisma creates it
+by comparing the *previous* schema (last migration) with the *new* schema:
+
+```powershell
+npm run db:format     # formats schema.prisma
+npm run db:validate   # must print "schema is valid"
+npm run db:migrate -- --name add_product
+```
+
+What this does, in order: connects to the dev database in `DATABASE_URL`
+(it must be running — Step A2/A4), computes the diff, creates
+`prisma/migrations/<timestamp>_add_product/migration.sql` containing the
+`CREATE TABLE "products" (...);` SQL, applies it to the dev database, and
+regenerates the Prisma Client. **Commit the `prisma/migrations/` folder to
+Git** — it is the repeatable history of your database shape.
+First time ever (no migrations yet)? `init` from the launch walkthrough
+creates the `User` table migration; `add_product` then diffs on top of it.
+Never hand-edit an already-applied `migration.sql`; fix mistakes with a
+*new* migration. `db:push` is not a substitute — it changes the database
+without writing any migration history.
+
+**Step 5 — Optional seed.** If you want sample products, add an idempotent
+upsert-by-slug block to `prisma/seed.js` and run `npm run db:seed`.
+
+**Step 6 — Controller.** Create `controllers/productController.js`:
+
+```js
+import slugify from 'slugify';
+import prisma from '../config/prisma.js';
+import catchAsync from '../utils/catchAsync.js';
+import AppError from '../utils/AppError.js';
+
+/** POST /products — logged-in user creates a product they own. */
+export const createProduct = catchAsync(async (req, res, next) => {
+  const { name, description, priceCents, stock, imageUrl } = req.body;
+  if (!name || priceCents == null)
+    return next(new AppError('Please provide name and priceCents', 400));
+  if (!Number.isInteger(Number(priceCents)) || Number(priceCents) < 0)
+    return next(new AppError('priceCents must be a non-negative integer', 400));
+  const product = await prisma.product.create({
+    data: {
+      name: name.trim(),
+      slug: slugify(name, { lower: true }),
+      description,
+      priceCents: Number(priceCents),
+      stock: stock ? Number(stock) : 0,
+      imageUrl,
+      ownerId: req.user.id, // from the JWT — never trust req.body.ownerId
+    },
+  });
+  return res.status(201).json({ status: 'success', data: { product } });
+});
+
+/** GET /products — public list, newest first, with owner name. */
+export const getAllProducts = catchAsync(async (req, res) => {
+  const products = await prisma.product.findMany({
+    orderBy: { createdAt: 'desc' },
+    include: { owner: { select: { id: true, name: true } } },
+  });
+  return res.status(200).json({ status: 'success', results: products.length, data: { products } });
+});
+
+/** GET /products/:id — public single product, 404 if missing. */
+export const getProduct = catchAsync(async (req, res, next) => {
+  const product = await prisma.product.findUnique({
+    where: { id: req.params.id },
+    include: { owner: { select: { id: true, name: true } } },
+  });
+  if (!product) return next(new AppError('No product found with that ID', 404));
+  return res.status(200).json({ status: 'success', data: { product } });
+});
+
+/** PATCH /products/:id — only the owner or an admin. Ownership is checked here, in the handler. */
+export const updateProduct = catchAsync(async (req, res, next) => {
+  const existing = await prisma.product.findUnique({ where: { id: req.params.id } });
+  if (!existing) return next(new AppError('No product found with that ID', 404));
+  if (existing.ownerId !== req.user.id && req.user.role !== 'admin')
+    return next(new AppError('You can only update your own products.', 403));
+  const { ownerId, owner, ...data } = req.body; // owner fields are never client-writable
+  if (data.name) data.slug = slugify(data.name, { lower: true });
+  const product = await prisma.product.update({ where: { id: req.params.id }, data });
+  return res.status(200).json({ status: 'success', data: { product } });
+});
+
+/** DELETE /products/:id — only the owner or an admin. */
+export const deleteProduct = catchAsync(async (req, res, next) => {
+  const existing = await prisma.product.findUnique({ where: { id: req.params.id } });
+  if (!existing) return next(new AppError('No product found with that ID', 404));
+  if (existing.ownerId !== req.user.id && req.user.role !== 'admin')
+    return next(new AppError('You can only delete your own products.', 403));
+  await prisma.product.delete({ where: { id: req.params.id } });
+  return res.status(204).json({ status: 'success', data: null });
+});
+```
+
+**Step 7 — Routes.** Create `routes/productRoutes.js` (literal `/` before
+`/:id`; `protect` before every write):
+
+```js
+import express from 'express';
+import * as productController from '../controllers/productController.js';
+import { protect } from '../controllers/authController.js';
+
+const router = express.Router();
+
+router
+  .route('/')
+  .get(productController.getAllProducts)
+  .post(protect, productController.createProduct);
+
+router
+  .route('/:id')
+  .get(productController.getProduct)
+  .patch(protect, productController.updateProduct)
+  .delete(protect, productController.deleteProduct);
+
+export default router;
+```
+
+Mount it in `app.js` next to the users mount, **before** the 404 catch-all:
+
+```js
+import productRouter from './routes/productRoutes.js';
+// ...
+app.use('/api/v1/products', productRouter); // alongside app.use('/api/v1/users', ...)
+```
+
+**Step 8 — Test.** Add a DB-free case to `tests/app.test.js` (same style as
+the existing ones): `POST /api/v1/products` with no token → 401. It runs
+before any DB call, so it needs no database.
+
+**Step 9 — Verify, in this exact order:**
+
+```powershell
+npm run lint
+npm test
+npm run dev
+```
+
+Then smoke-test (second PowerShell window; log in first to get `$token` as
+in A11):
+
+```powershell
+$body = @{ name = "Keyboard"; priceCents = 4999; stock = 10 } | ConvertTo-Json
+$created = Invoke-RestMethod -Method Post -Uri "http://localhost:3000/api/v1/products" -ContentType "application/json" -Body $body -Headers @{ Authorization = "Bearer $token" }
+$created.data.product.id
+
+Invoke-RestMethod -Uri "http://localhost:3000/api/v1/products"
+try { Invoke-RestMethod -Method Post -Uri "http://localhost:3000/api/v1/products" -ContentType "application/json" -Body $body } catch { "expected 401, got: $([int]$_.Exception.Response.StatusCode)" }
+```
+
+Expected: create → 201 with a `slug: "keyboard"` product owned by you;
+list → contains it; logged-out create → 401. Also verify a *second* user
+gets 403 on `PATCH`/`DELETE` of your product.
+
+**Step 10 — Ship it (migration included).** On any other environment
+(production/staging), migrations are applied — never generated — like this:
+
+```powershell
+git status            # .env must NOT appear; prisma/migrations/ MUST appear
+git add .
+git commit -m "Add Product feature with migration"
+git push
+# on the server:
+npm install
+npm run db:deploy     # applies all migrations in order, incl. add_product
+npm run start:prod
+```
+
+If a migration fails on a shared database (`P3005`/`P3018`, drift, shadow
+database errors): stop, read the error, fix by editing the schema and
+generating a *new* named migration — never edit an applied
+`migration.sql` and never run `db:push`/`db:reset` on a database with real
+data. There is no automatic rollback: to undo a released change, add a new
+migration that reverses it.
+
 ## Scripts
 
 `npm run dev|start|start:prod` · `npm test` · `npm run lint|lint:fix|format`
