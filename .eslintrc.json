@@ -2,7 +2,11 @@
   "root": true,
   "env": { "node": true, "es2022": true },
   "parserOptions": { "ecmaVersion": "latest", "sourceType": "module" },
-  "extends": ["airbnb-base", "plugin:node/recommended", "plugin:prettier/recommended"],
+  "extends": [
+    "airbnb-base",
+    "plugin:node/recommended",
+    "plugin:prettier/recommended"
+  ],
   "rules": {
     "spaced-comment": "off",
     "no-console": "warn",
@@ -10,7 +14,10 @@
     "func-names": "off",
     "object-shorthand": "off",
     "no-process-exit": "off",
-    "no-param-reassign": ["error", { "props": true, "ignorePropertyModificationsFor": ["req", "res"] }],
+    "no-param-reassign": [
+      "error",
+      { "props": true, "ignorePropertyModificationsFor": ["req", "res"] }
+    ],
     "no-underscore-dangle": "off",
     "class-methods-use-this": "off",
     "prefer-destructuring": ["error", { "object": true, "array": false }],
