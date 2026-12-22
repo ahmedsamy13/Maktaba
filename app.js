@@ -5,6 +5,7 @@ import AppError from './utils/AppError.js';
 import errorController from './controllers/errorController.js';
 import userRouter from './routes/userRoutes.js';
 import authRouter from './routes/authRoutes.js';
+import bookRouter from './routes/bookRoutes.js';
 
 /**
  * app.js — builds the Express application WITHOUT listening on a port.
@@ -29,6 +30,7 @@ app.use((req, res, next) => {
 // Routes: CONTEXT auth under /api/v1/auth; legacy template user routes under
 // /api/v1/users (kept by owner decision — see routes/userRoutes.js).
 app.use('/api/v1/auth', authRouter);
+app.use('/api/v1/books', bookRouter);
 app.use('/api/v1/users', userRouter);
 
 // Catch-all for unmatched URLs: turns "no such route" into a 404 AppError
