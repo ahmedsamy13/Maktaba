@@ -58,7 +58,7 @@ const authenticateUser = async (email, password) => {
 };
 
 /**
- * register — POST /auth/register  { name, email, password }  (CONTEXT §6)
+ * register — POST /api/v1/auth/register  { name, email, password }  (CONTEXT §6)
  * Body arrives Zod-validated (strictObject: a `role` field is rejected, so
  * privilege escalation via the body is impossible). Role is never taken
  * from the client: the database default applies (template `user` role;
@@ -81,7 +81,7 @@ export const register = catchAsync(async (req, res) => {
 });
 
 /**
- * login — POST /auth/login  { email, password }  (CONTEXT §6) → { token }
+ * login — POST /api/v1/auth/login  { email, password }  (CONTEXT §6) → { token }
  * Body arrives Zod-validated (email trimmed/lowercased). Every credential
  * failure is the same 401 UNAUTHORIZED message.
  */
@@ -131,7 +131,7 @@ export const signup = catchAsync(async (req, res, next) => {
 
 /**
  * loginLegacy — POST /users/login (legacy template endpoint, kept by owner decision)
- * Same dummy-hash credential check as /auth/login; responds with the
+ * Same dummy-hash credential check as /api/v1/auth/login; responds with the
  * template shape { status, token, data: { user } } for existing clients.
  */
 export const loginLegacy = catchAsync(async (req, res, next) => {

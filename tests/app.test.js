@@ -128,14 +128,14 @@ test('app basics (no DB required)', async (t) => {
       assert.match(res.body.error.message, /not logged in/);
     });
 
-    /** /auth/register is Zod-validated before any DB access: missing password → 400. */
+    /** /api/v1/auth/register is Zod-validated before any DB access: missing password → 400. */
     await t.test(
       'register without password returns 400 before touching the DB',
       async () => {
         const res = await request(
           server,
           'POST',
-          '/auth/register',
+          '/api/v1/auth/register',
           '{"name":"Bob","email":"bob@example.com"}',
         );
         assert.equal(res.status, 400);
@@ -148,7 +148,7 @@ test('app basics (no DB required)', async (t) => {
       const res = await request(
         server,
         'POST',
-        '/auth/register',
+        '/api/v1/auth/register',
         '{"name":"Bob","email":"bob@example.com","password":"Password123","role":"admin"}',
       );
       assert.equal(res.status, 400);
@@ -161,7 +161,7 @@ test('app basics (no DB required)', async (t) => {
       const res = await request(
         server,
         'POST',
-        '/auth/register',
+        '/api/v1/auth/register',
         JSON.stringify({
           name: 'Bob',
           email: 'bob@example.com',
@@ -172,12 +172,12 @@ test('app basics (no DB required)', async (t) => {
       assert.match(res.body.error.message, /72 bytes/);
     });
 
-    /** Wrong-typed /auth/login input is a 400, also before any DB access. */
+    /** Wrong-typed /api/v1/auth/login input is a 400, also before any DB access. */
     await t.test('login with a numeric email returns 400', async () => {
       const res = await request(
         server,
         'POST',
-        '/auth/login',
+        '/api/v1/auth/login',
         '{"email":123,"password":"Password123"}',
       );
       assert.equal(res.status, 400);

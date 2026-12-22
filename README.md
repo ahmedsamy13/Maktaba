@@ -44,13 +44,13 @@ Base URL: `http://localhost:3000`
 
 ### Auth
 
-| Method | Path             | Access | Description                                 |
-| ------ | ---------------- | ------ | ------------------------------------------- |
-| POST   | `/auth/register` | Guest  | Register: `{ name, email, password }`       |
-| POST   | `/auth/login`    | Guest  | Log in: `{ email, password }` → `{ token }` |
+| Method | Path                    | Access | Description                                 |
+| ------ | ----------------------- | ------ | ------------------------------------------- |
+| POST   | `/api/v1/auth/register` | Guest  | Register: `{ name, email, password }`       |
+| POST   | `/api/v1/auth/login`    | Guest  | Log in: `{ email, password }` → `{ token }` |
 
 ```bash
-curl -X POST http://localhost:3000/auth/login \
+curl -X POST http://localhost:3000/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email":"member@example.com","password":"Password123"}'
 ```
@@ -61,13 +61,13 @@ curl -X POST http://localhost:3000/auth/login \
 
 ### Books
 
-| Method | Path         | Access | Description                                            |
-| ------ | ------------ | ------ | ------------------------------------------------------ |
-| GET    | `/books`     | Public | List/search: `?search=&page=1&limit=20`                |
-| GET    | `/books/:id` | Public | Book details                                           |
-| POST   | `/books`     | Admin  | Add a book: `{ title, author, isbn, totalCopies }`     |
-| PATCH  | `/books/:id` | Admin  | Update a book (including `totalCopies`)                |
-| DELETE | `/books/:id` | Admin  | Soft-delete a book (rejected while copies are on loan) |
+| Method | Path                | Access | Description                                            |
+| ------ | ------------------- | ------ | ------------------------------------------------------ |
+| GET    | `/api/v1/books`     | Public | List/search: `?search=&page=1&limit=20`                |
+| GET    | `/api/v1/books/:id` | Public | Book details                                           |
+| POST   | `/api/v1/books`     | Admin  | Add a book: `{ title, author, isbn, totalCopies }`     |
+| PATCH  | `/api/v1/books/:id` | Admin  | Update a book (including `totalCopies`)                |
+| DELETE | `/api/v1/books/:id` | Admin  | Soft-delete a book (rejected while copies are on loan) |
 
 ```json
 {
@@ -86,15 +86,15 @@ sort order. `limit` is capped at 100.
 
 ### Loans
 
-| Method | Path                | Access      | Description                                                |
-| ------ | ------------------- | ----------- | ---------------------------------------------------------- |
-| POST   | `/loans`            | Member      | Borrow a book: `{ bookId }` → loan with `dueAt` = +14 days |
-| POST   | `/loans/:id/return` | Owner/Admin | Return a book; calculates the fine for late returns        |
-| GET    | `/me/loans`         | Member      | My loans (active, overdue and returned, with fines)        |
-| GET    | `/loans`            | Admin       | All loans: `?status=active\|overdue\|returned`             |
+| Method | Path                       | Access      | Description                                                |
+| ------ | -------------------------- | ----------- | ---------------------------------------------------------- |
+| POST   | `/api/v1/loans`            | Member      | Borrow a book: `{ bookId }` → loan with `dueAt` = +14 days |
+| POST   | `/api/v1/loans/:id/return` | Owner/Admin | Return a book; calculates the fine for late returns        |
+| GET    | `/api/v1/me/loans`         | Member      | My loans (active, overdue and returned, with fines)        |
+| GET    | `/api/v1/loans`            | Admin       | All loans: `?status=active\|overdue\|returned`             |
 
 ```bash
-curl -X POST http://localhost:3000/loans \
+curl -X POST http://localhost:3000/api/v1/loans \
   -H "Authorization: Bearer <token>" \
   -H "Content-Type: application/json" \
   -d '{"bookId":"9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"}'
@@ -130,5 +130,5 @@ Every error uses the same shape:
 | 403    | `FORBIDDEN`                                                                                                                   |
 | 404    | `NOT_FOUND`                                                                                                                   |
 | 409    | `EMAIL_TAKEN`, `ISBN_TAKEN`, `NO_COPIES`, `LOAN_LIMIT`, `HAS_OVERDUE`, `ALREADY_BORROWED`, `ALREADY_RETURNED`, `BOOK_ON_LOAN` |
-| 429    | `RATE_LIMITED` (too many attempts, mainly on `/auth`)                                                                         |
+| 429    | `RATE_LIMITED` (too many attempts, mainly on `/api/v1/auth`)                                                                  |
 | 500    | `INTERNAL_ERROR`                                                                                                              |

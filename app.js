@@ -26,9 +26,9 @@ app.use((req, res, next) => {
   next();
 });
 
-// Routes: CONTEXT auth under /auth; legacy template user routes under
+// Routes: CONTEXT auth under /api/v1/auth; legacy template user routes under
 // /api/v1/users (kept by owner decision — see routes/userRoutes.js).
-app.use('/auth', authRouter);
+app.use('/api/v1/auth', authRouter);
 app.use('/api/v1/users', userRouter);
 
 // Catch-all for unmatched URLs: turns "no such route" into a 404 AppError

@@ -4,7 +4,7 @@ import * as authController from '../controllers/authController.js';
 import validateBody from '../utils/validate.js';
 import { authRateLimiter } from '../utils/rateLimit.js';
 
-// Router for everything under /auth (CONTEXT §6), mounted in app.js.
+// Router for everything under /api/v1/auth (CONTEXT §6), mounted in app.js.
 // Every auth route is rate-limited (stricter than the general Phase 0 limit).
 
 const emailSchema = z.string().trim().toLowerCase().max(254).pipe(z.email());
