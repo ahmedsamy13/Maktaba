@@ -2,6 +2,41 @@ import { z } from 'zod';
 
 const MIN_PUBLISHED_YEAR = 1000;
 const MAX_TOTAL_COPIES = 10000;
+const MAX_PAGE_LIMIT = 100;
+const DEFAULT_PAGE_LIMIT = 20;
+const MAX_PAGE = 1000000;
+
+// Public Book fields: exported so bookController's response select and the
+// ?fields= whitelist cannot drift apart.
+export const BOOK_PUBLIC_FIELDS = [
+  'id',
+  'title',
+  'author',
+  'isbn',
+  'publishedYear',
+  'totalCopies',
+  'availableCopies',
+  'createdAt',
+];
+
+// Fields the client may sort by; '-field' means descending.
+export const BOOK_SORTABLE_FIELDS = [
+  'createdAt',
+  'title',
+  'author',
+  'publishedYear',
+  'totalCopies',
+  'availableCopies',
+];
+
+// Numeric fields that accept ?field[gte]=... style range filters.
+export const BOOK_RANGE_FIELDS = [
+  'publishedYear',
+  'totalCopies',
+  'availableCopies',
+];
+
+export const RANGE_OPERATORS = ['gte', 'gt', 'lte', 'lt'];
 
 /**
  * hasValidIsbn13Checksum — ISBN-13 check digit: digits weighted 1,3,1,3...
@@ -73,4 +108,111 @@ export const createBookSchema = z.strictObject({
     .int('Total copies must be an integer')
     .min(0, 'Total copies cannot be negative')
     .max(MAX_TOTAL_COPIES, 'Total copies is too large'),
+});
+
+// PATCH body: every field optional (partial update), but at least one must be
+// present. strictObject keeps availableCopies/deletedAt out of the client's
+// reach — the server derives availableCopies from totalCopies.
+export const updateBookSchema = z
+  .strictObject({
+    title: z
+      .string()
+      .trim()
+      .min(1, 'Title cannot be empty')
+      .max(200)
+      .optional(),
+    author: z
+      .string()
+      .trim()
+      .min(1, 'Author cannot be empty')
+      .max(100)
+      .optional(),
+    isbn: isbnSchema.optional(),
+    publishedYear: publishedYearSchema.optional(),
+    totalCopies: z
+      .int('Total copies must be an integer')
+      .min(0, 'Total copies cannot be negative')
+      .max(MAX_TOTAL_COPIES, 'Total copies is too large')
+      .optional(),
+  })
+  .refine((data) => Object.keys(data).length > 0, {
+    message: 'Provide at least one field to update',
+  });
+
+export const bookSortSchema = z
+  .string()
+  .trim()
+  .max(200)
+  .transform((value) =>
+    value
+      .split(',')
+      .map((token) => token.trim())
+      .filter(Boolean),
+  )
+  .pipe(
+    z
+      .array(
+        z
+          .string()
+          .refine(
+            (token) => BOOK_SORTABLE_FIELDS.includes(token.replace(/^-/, '')),
+            {
+              message: `sort must be a comma-separated list of: ${BOOK_SORTABLE_FIELDS.join(', ')} (prefix a field with - for descending)`,
+            },
+          ),
+      )
+      .min(1, 'sort cannot be empty'),
+  );
+
+export const bookFieldsSchema = z
+  .string()
+  .trim()
+  .max(400)
+  .transform((value) =>
+    value
+      .split(',')
+      .map((field) => field.trim())
+      .filter(Boolean),
+  )
+  .pipe(
+    z
+      .array(
+        z.string().refine((field) => BOOK_PUBLIC_FIELDS.includes(field), {
+          message: `fields must be a comma-separated list of: ${BOOK_PUBLIC_FIELDS.join(', ')}`,
+        }),
+      )
+      .min(1, 'fields cannot be empty'),
+  );
+
+// strictObject rejects unknown query parameters. Range filters arrive as
+// `field[gte]` keys (validateQuery flattens Express's nested parsing).
+export const getAllBooksQuerySchema = z.strictObject({
+  search: z.string().trim().max(200).optional(),
+  author: z.string().trim().max(100).optional(),
+  available: z
+    .enum(['true', 'false'])
+    .transform((value) => value === 'true')
+    .optional(),
+  sort: bookSortSchema.optional(),
+  fields: bookFieldsSchema.optional(),
+  page: z.coerce
+    .number()
+    .int('page must be an integer')
+    .min(1, 'page must be at least 1')
+    .max(MAX_PAGE, 'page is too large')
+    .default(1),
+  limit: z.coerce
+    .number()
+    .int('limit must be an integer')
+    .min(1, 'limit must be at least 1')
+    .max(MAX_PAGE_LIMIT, `limit cannot exceed ${MAX_PAGE_LIMIT}`)
+    .default(DEFAULT_PAGE_LIMIT),
+  ...Object.fromEntries(
+    BOOK_RANGE_FIELDS.flatMap((field) =>
+      RANGE_OPERATORS.map((operator) => [
+        `${field}[${operator}]`,
+        z.coerce.number().int().optional(),
+      ]),
+    ),
+  ),
 });
