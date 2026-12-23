@@ -6,6 +6,8 @@ import errorController from './controllers/errorController.js';
 import userRouter from './routes/userRoutes.js';
 import authRouter from './routes/authRoutes.js';
 import bookRouter from './routes/bookRoutes.js';
+import loanRouter from './routes/loanRoutes.js';
+import meRouter from './routes/meRoutes.js';
 
 /**
  * app.js — builds the Express application WITHOUT listening on a port.
@@ -31,6 +33,8 @@ app.use((req, res, next) => {
 // /api/v1/users (kept by owner decision — see routes/userRoutes.js).
 app.use('/api/v1/auth', authRouter);
 app.use('/api/v1/books', bookRouter);
+app.use('/api/v1/loans', loanRouter);
+app.use('/api/v1/me', meRouter);
 app.use('/api/v1/users', userRouter);
 
 // Catch-all for unmatched URLs: turns "no such route" into a 404 AppError
