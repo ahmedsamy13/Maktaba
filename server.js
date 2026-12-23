@@ -14,12 +14,8 @@ try {
 
 let server;
 
-/**
- * start — connects to PostgreSQL via Prisma, then starts listening.
- * In production a failed DB connection is fatal (the app cannot serve real
- * requests). In development we only warn, so validation work/tests can still
- * run while the local database is down.
- */
+// Connect to the DB, then listen. In production a DB failure is fatal;
+// in development we only warn, so tests can run while the DB is down.
 async function start() {
   try {
     await prisma.$connect();

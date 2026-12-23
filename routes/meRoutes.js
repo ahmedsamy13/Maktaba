@@ -1,12 +1,11 @@
 import express from 'express';
-import * as authController from '../controllers/authController.js';
-import * as loanController from '../controllers/loanController.js';
+import { protect } from '../controllers/authController.js';
+import { getMyLoans } from '../controllers/loanController.js';
 
-// Routes for /api/v1/me (mounted in app.js).
-// Every route here is for the logged-in user only.
+// Everything under /api/v1/me (mounted in app.js): the logged-in user only.
 
 const router = express.Router();
 
-router.get('/loans', authController.protect, loanController.getMyLoans);
+router.get('/loans', protect, getMyLoans);
 
 export default router;

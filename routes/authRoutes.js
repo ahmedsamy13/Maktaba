@@ -1,18 +1,16 @@
 import express from 'express';
-import * as authController from '../controllers/authController.js';
+import { register, login } from '../controllers/authController.js';
 import validateBody from '../validations/validateBody.js';
 import { loginSchema, registerSchema } from '../validations/authValidation.js';
 import { authRateLimiter } from '../utils/rateLimit.js';
 
-// Router for everything under /api/v1/auth (CONTEXT §6), mounted in app.js.
-// Every auth route is rate-limited (stricter than the general Phase 0 limit).
-// All input schemas live in validations/ (authValidation.js).
+// Everything under /api/v1/auth (mounted in app.js), rate-limited.
 
 const router = express.Router();
 
 router.use(authRateLimiter);
 
-router.post('/register', validateBody(registerSchema), authController.register);
-router.post('/login', validateBody(loginSchema), authController.login);
+router.route('/register').post(validateBody(registerSchema), register);
+router.route('/login').post(validateBody(loginSchema), login);
 
 export default router;

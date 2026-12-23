@@ -1,15 +1,7 @@
 import nodemailer from 'nodemailer';
 
-/**
- * sendEmail — sends one plain-text email through the configured SMTP server.
- *
- * Used only by forgotPassword. Throws if mail is not configured (or sending
- * fails) so the caller can clear the reset token and return a 500 instead of
- * telling the user "email sent" when nothing was sent.
- *
- * @param {{email: string, subject: string, message: string}} options
- * @returns {Promise<void>}
- */
+// Sends one plain-text email. Throws when SMTP is not configured, so the
+// caller can clear the reset token instead of pretending the email was sent.
 const sendEmail = async (options) => {
   if (!process.env.EMAIL_HOST || !process.env.EMAIL_USERNAME) {
     throw new Error(

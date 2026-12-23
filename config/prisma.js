@@ -1,13 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 
-/**
- * prisma — the single shared PrismaClient instance for the whole app.
- *
- * Why a singleton stored on globalThis? In development, nodemon reloads modules
- * on every file change; without this, each reload would create a new client and
- * leak database connections until Postgres refuses new ones. In production a
- * plain module-scope instance is enough (the module loads once).
- */
+// One shared Prisma client. Stored on globalThis so nodemon reloads
+// do not create a new client (and leak DB connections) on every restart.
 const prisma =
   globalThis.__prisma ||
   new PrismaClient({

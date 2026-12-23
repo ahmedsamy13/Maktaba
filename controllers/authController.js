@@ -22,12 +22,7 @@ import {
 const MIN_PASSWORD_LENGTH = 8;
 const MAX_PASSWORD_BYTES = 72; // bcrypt silently truncates beyond 72 bytes
 
-/**
- * validatePasswordPair — shared check for signup / reset / update password:
- * password must be 8+ characters, at most 72 bytes, and match confirmation.
- *
- * @returns {string|null} an error message, or null when valid.
- */
+// Returns an error message, or null when the password pair is valid.
 const validatePasswordPair = (password, confirmPassword) => {
   if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH)
     return 'Password must be at least 8 characters';
@@ -37,40 +32,25 @@ const validatePasswordPair = (password, confirmPassword) => {
   return null;
 };
 
-/**
- * authenticateUser — loads a user by normalized email and verifies the
- * password. Always runs a bcrypt compare (against DUMMY_PASSWORD_HASH when
- * the account does not exist) so timing does not reveal registered emails.
- * Returns only the public fields (USER_PUBLIC_SELECT) on success — password
- * and reset-token fields never leave this function — or null on any failure;
- * callers send one generic 401 for every failure mode.
- *
- * @param {string} email     Already-normalized email.
- * @param {string} password  Candidate password.
- * @returns {Promise<object|null>}
- */
+// Loads a user by email and checks the password.
+// Always compares against a dummy hash when the user does not exist,
+// so timing does not reveal which emails are registered.
+// Returns only public fields, or null on any failure.
 const authenticateUser = async (email, password) => {
-  const user = await prisma.user.findUnique({ where: { email } });
+  const user = await prisma.user.findUnique({
+    where: { email },
+    select: { ...USER_PUBLIC_SELECT, passwordHash: true },
+  });
   const hashToCheck = user?.passwordHash ?? DUMMY_PASSWORD_HASH;
   const passwordMatches = await correctPassword(password, hashToCheck);
   if (!user || !user.active || !passwordMatches) return null;
-  return Object.fromEntries(
-    Object.entries(user).filter(([field]) => field in USER_PUBLIC_SELECT),
-  );
+  // eslint-disable-next-line no-unused-vars -- stripped on purpose, never sent to clients
+  const { passwordHash, ...publicUser } = user;
+  return publicUser;
 };
 
-/**
- * register — POST /api/v1/auth/register  { name, email, password, confirmPassword }
- * Body arrives Zod-validated (strictObject: a `role` field is rejected, so
- * privilege escalation via the body is impossible; `confirmPassword` is
- * checked against `password` by the schema and never stored). Role is never taken
- * from the client: the database default applies (template `user` role;
- * becomes MEMBER with the Phase 1 schema). Duplicate emails surface from
- * the unique constraint as 409 EMAIL_TAKEN via errorController (P2002),
- * which also covers the two-requests-at-once race.
- * Responds like Natours signup (owner decision): 201
- * { status: 'success', token, data: { user } } with public fields only.
- */
+// POST /api/v1/auth/register — body is validated first (a `role` field is
+// rejected, so nobody can register as admin). Role always comes from the DB.
 export const register = catchAsync(async (req, res) => {
   const { name, email, password } = req.body;
   const newUser = await prisma.user.create({
@@ -84,13 +64,7 @@ export const register = catchAsync(async (req, res) => {
   return sendToken(newUser, 201, res);
 });
 
-/**
- * login — POST /api/v1/auth/login  { email, password }
- * Body arrives Zod-validated (email trimmed/lowercased). Every credential
- * failure is the same 401 UNAUTHORIZED message.
- * Responds like Natours signup (owner decision, instead of token-only):
- * 200 { status: 'success', token, data: { user } } with public fields only.
- */
+// POST /api/v1/auth/login — every credential failure is the same 401.
 export const login = catchAsync(async (req, res, next) => {
   const { email, password } = req.body;
   const user = await authenticateUser(email, password);
@@ -99,13 +73,7 @@ export const login = catchAsync(async (req, res, next) => {
   return sendToken(user, 200, res);
 });
 
-/**
- * signup — POST /users/signup (legacy template endpoint, kept by owner decision)
- * Creates a user (role is ALWAYS the DB default here — taking role from the
- * request body would let anyone create an admin). Passwords are hashed,
- * never stored plain, and confirmPassword is only compared, never saved.
- * Responds 201 with a fresh JWT.
- */
+// POST /users/signup (legacy) — role is always the DB default here.
 export const signup = catchAsync(async (req, res, next) => {
   const { name, email, password, confirmPassword } = req.body ?? {};
   if (!name || !email || !password)
@@ -135,11 +103,7 @@ export const signup = catchAsync(async (req, res, next) => {
   return sendToken(newUser, 201, res);
 });
 
-/**
- * loginLegacy — POST /users/login (legacy template endpoint, kept by owner decision)
- * Same dummy-hash credential check as /api/v1/auth/login; responds with the
- * template shape { status, token, data: { user } } for existing clients.
- */
+// POST /users/login (legacy) — same credential check as /auth/login.
 export const loginLegacy = catchAsync(async (req, res, next) => {
   const { email, password } = req.body ?? {};
   if (!email || !password)
@@ -160,14 +124,9 @@ export const loginLegacy = catchAsync(async (req, res, next) => {
   return sendToken(user, 200, res);
 });
 
-/**
- * protect — route guard middleware: "is there a valid logged-in user?"
- * 1) Reads the Bearer token, 2) verifies signature/expiry with the algorithm
- * pinned to HS256, 3) loads the user fresh from the DB in ONE query (so
- * role/active/passwordChangedAt are always current), 4) rejects tokens
- * issued before the last password change.
- * On success attaches the public user (no passwordChangedAt) to req.user.
- */
+// Route guard: is there a valid logged-in user?
+// Loads the user fresh from the DB, so role/active/password changes apply
+// immediately. Tokens from before a password change are rejected.
 export const protect = catchAsync(async (req, res, next) => {
   const authHeader = req.headers.authorization ?? '';
   const token = /^Bearer\s+(.+)$/i.exec(authHeader)?.[1];
@@ -212,21 +171,14 @@ export const protect = catchAsync(async (req, res, next) => {
       ),
     );
 
-  const publicUser = { ...freshUser };
-  delete publicUser.passwordChangedAt;
+  // eslint-disable-next-line no-unused-vars -- stripped on purpose, internal only
+  const { passwordChangedAt, ...publicUser } = freshUser;
   req.user = publicUser;
   return next();
 });
 
-/**
- * restrictTo — authorization guard factory: "does this user's role allow it?"
- * Usage in routes:  restrictTo('admin')
- * Must run AFTER protect (it trusts req.user.role, loaded from the DB).
- * Deny by default: no user → 401, wrong role → 403.
- *
- * @param {...string} roles  Roles allowed to pass, e.g. ('admin').
- * @returns {Function} Express middleware.
- */
+// Route guard factory: does this user's role allow it?
+// Must run AFTER protect. Deny by default: no user → 401, wrong role → 403.
 export const restrictTo =
   (...roles) =>
   (req, res, next) => {
@@ -249,12 +201,8 @@ export const restrictTo =
     return next();
   };
 
-/**
- * forgotPassword — POST /users/forgotPassword (legacy template endpoint)
- * Generates a random reset token, stores only its hash + 10-min expiry, and
- * emails the plain token (inside a reset URL) to the user. If sending fails,
- * the stored token is cleared so no half-valid reset link remains usable.
- */
+// POST /users/forgotPassword (legacy) — emails a reset token.
+// Only the token hash is stored; if sending fails the token is cleared.
 export const forgotPassword = catchAsync(async (req, res, next) => {
   const user = await prisma.user.findUnique({
     where: { email: normalizeEmail(req.body?.email) },
@@ -302,13 +250,8 @@ export const forgotPassword = catchAsync(async (req, res, next) => {
   }
 });
 
-/**
- * resetPassword — PATCH /users/resetPassword/:token (legacy template endpoint)
- * Hashes the URL token and finds a user whose stored hash matches and has not
- * expired. Sets the new (hashed) password, clears the token (single-use), and
- * stamps passwordChangedAt so all previously issued JWTs stop working.
- * Responds 200 with a fresh JWT.
- */
+// PATCH /users/resetPassword/:token (legacy) — the token is single-use:
+// it is cleared here, and passwordChangedAt invalidates old sessions.
 export const resetPassword = catchAsync(async (req, res, next) => {
   const pwError = validatePasswordPair(
     req.body.password,
@@ -340,12 +283,7 @@ export const resetPassword = catchAsync(async (req, res, next) => {
   return sendToken(updated, 200, res);
 });
 
-/**
- * updatePassword — PATCH /users/updatePassword  (Bearer token required, legacy)
- * For logged-in users who know their current password: verifies it, stores
- * the new hash, stamps passwordChangedAt (invalidating other sessions), and
- * returns a fresh JWT for this session.
- */
+// PATCH /users/updatePassword (legacy) — logged-in user, knows current password.
 export const updatePassword = catchAsync(async (req, res, next) => {
   const user = await prisma.user.findUnique({ where: { id: req.user.id } });
   if (!(await correctPassword(req.body.currentPassword, user.passwordHash)))

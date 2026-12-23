@@ -3,12 +3,7 @@ import { PrismaClient } from '@prisma/client';
 
 const prisma = new PrismaClient();
 
-/**
- * main — seeds the database with one admin user.
- * Idempotent: uses upsert (update-by-email or create), so running the seed
- * twice does not create duplicates or crash — safe for `npm run db:seed`.
- * Run after migrating:  npm run db:migrate && npm run db:seed
- */
+// Seed one admin user. Upsert makes it safe to run twice (no duplicates).
 async function main() {
   // Change this password immediately if you seed a non-local database!
   const adminPassword = process.env.SEED_ADMIN_PASSWORD || 'Admin123!';

@@ -10,11 +10,7 @@ import loanRouter from './routes/loanRoutes.js';
 import meRouter from './routes/meRoutes.js';
 import reviewRouter from './routes/reviewRoutes.js';
 
-/**
- * app.js — builds the Express application WITHOUT listening on a port.
- * Keeping it separate from server.js lets tests import the app and drive it
- * over HTTP on a random port, and lets server.js own startup/shutdown.
- */
+// Build the app without listening: server.js listens, tests import it.
 const app = express();
 
 // HTTP request logger — development only (too noisy, and no info gain, in production)
@@ -30,8 +26,7 @@ app.use((req, res, next) => {
   next();
 });
 
-// Routes: CONTEXT auth under /api/v1/auth; legacy template user routes under
-// /api/v1/users (kept by owner decision — see routes/userRoutes.js).
+// Routes (legacy template user routes under /users are kept on purpose).
 app.use('/api/v1/auth', authRouter);
 app.use('/api/v1/books', bookRouter);
 app.use('/api/v1/loans', loanRouter);
