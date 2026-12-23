@@ -294,6 +294,15 @@ test('app basics (no DB required)', async (t) => {
     });
 
     await t.test(
+      'GET /api/v1/loans/current without a token returns 401',
+      async () => {
+        const res = await request(server, 'GET', '/api/v1/loans/current');
+        assert.equal(res.status, 401);
+        assert.equal(res.body.error.code, 'UNAUTHORIZED');
+      },
+    );
+
+    await t.test(
       'GET /api/v1/loans/:id without a token returns 401',
       async () => {
         const res = await request(server, 'GET', '/api/v1/loans/some-id');

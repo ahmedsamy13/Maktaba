@@ -113,6 +113,7 @@ sort order. `limit` is capped at 100 (default 20).
 | POST   | `/api/v1/loans/:id/return` | Owner/Admin  | Return a book → `200`; fine = 5 EGP per late day (any part of a day) |
 | GET    | `/api/v1/me/loans`         | Member/Admin | My own loans, newest first (no filters or pagination)                |
 | GET    | `/api/v1/loans/:id`        | Owner/Admin  | One loan                                                             |
+| GET    | `/api/v1/loans/current`    | Admin        | All open loans only; a returned loan disappears from this list       |
 | GET    | `/api/v1/loans`            | Admin        | All loans: `?status=active\|overdue\|returned`                       |
 
 ```bash

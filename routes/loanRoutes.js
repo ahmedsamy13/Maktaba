@@ -29,6 +29,13 @@ router.get(
   loanController.getAllLoans,
 );
 
+router.get(
+  '/current',
+  authController.protect,
+  authController.restrictTo('admin'),
+  loanController.getCurrentLoans,
+);
+
 router.get('/:id', authController.protect, loanController.getLoan);
 
 router.post('/:id/return', authController.protect, loanController.returnBook);

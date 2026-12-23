@@ -155,6 +155,17 @@ export const getLoan = catchAsync(async (req, res) => {
   res.json({ status: 'success', data: { loan } });
 });
 
+// GET /loans/current (admin only) — all open loans (returned ones are excluded)
+export const getCurrentLoans = catchAsync(async (req, res) => {
+  const loans = await prisma.loan.findMany({
+    where: { returnedAt: null },
+    select: loanFields,
+    orderBy: [{ borrowedAt: 'desc' }, { id: 'asc' }],
+  });
+
+  res.json({ status: 'success', results: loans.length, data: { loans } });
+});
+
 // GET /loans (admin only) — optional ?status=active|overdue|returned
 export const getAllLoans = catchAsync(async (req, res) => {
   const { status } = req.validatedQuery;

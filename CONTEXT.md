@@ -113,6 +113,7 @@ if (count === 0) throw new AppError(409, 'NO_COPIES');
 | POST | /loans/:id/return | Owner or Admin | Return a book |
 | GET | /me/loans | Member or Admin | My loans (no filters or pagination) |
 | GET | /loans/:id | Owner or Admin | One loan |
+| GET | /loans/current | Admin | All open loans only (returned ones are removed) |
 | GET | /loans | Admin | `?status=active\|overdue\|returned` |
 
 ## 7. Errors
