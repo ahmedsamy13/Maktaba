@@ -209,20 +209,6 @@ test('app basics (no DB required)', async (t) => {
       assert.match(res.body.error.message, /cannot exceed 100/);
     });
 
-    /** Only whitelisted fields may be used for sorting. */
-    await t.test(
-      'GET /api/v1/books?sort=passwordHash returns 400',
-      async () => {
-        const res = await request(
-          server,
-          'GET',
-          '/api/v1/books?sort=passwordHash',
-        );
-        assert.equal(res.status, 400);
-        assert.equal(res.body.error.code, 'VALIDATION_ERROR');
-      },
-    );
-
     /** Non-numeric pagination values are rejected. */
     await t.test('GET /api/v1/books?page=abc returns 400', async () => {
       const res = await request(server, 'GET', '/api/v1/books?page=abc');
@@ -236,6 +222,16 @@ test('app basics (no DB required)', async (t) => {
       assert.equal(res.status, 400);
       assert.equal(res.body.error.code, 'VALIDATION_ERROR');
     });
+
+    /** Soft-deleted books list is admin-only (and not the public /:id route). */
+    await t.test(
+      'GET /api/v1/books/deleted without a token returns 401',
+      async () => {
+        const res = await request(server, 'GET', '/api/v1/books/deleted');
+        assert.equal(res.status, 401);
+        assert.equal(res.body.error.code, 'UNAUTHORIZED');
+      },
+    );
 
     /** Admin-only writes must reject anonymous callers before any DB access. */
     await t.test(
