@@ -42,15 +42,6 @@ npm run db:seed             # create the admin user
 npm start                   # start the server
 ```
 
-Create a `.env` file in the project root:
-
-```env
-DATABASE_URL="postgresql://USER:PASSWORD@localhost:5432/library"
-JWT_SECRET="a-long-random-string-at-least-32-characters"
-PORT=7777
-SEED_ADMIN_PASSWORD="change-me"   # optional, used by the seed only
-```
-
 Checks:
 
 ```bash
