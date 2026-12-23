@@ -20,6 +20,8 @@ const handlePrismaUnique = (err) => {
     return new AppError(409, 'EMAIL_TAKEN', 'Email already taken');
   if (field.includes('isbn'))
     return new AppError(409, 'ISBN_TAKEN', 'ISBN already taken');
+  if (field.includes('userid') && field.includes('bookid'))
+    return new AppError(409, 'REVIEW_EXISTS', 'You already reviewed this book');
   return new AppError(
     409,
     'VALIDATION_ERROR',

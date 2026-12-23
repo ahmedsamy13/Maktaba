@@ -160,6 +160,24 @@ A member only ever sees and returns their own loans — another member's loan
 is answered with `403 FORBIDDEN`. Admins can view all loans and return any
 loan. `GET /api/v1/loans` is admin-only (`403` for members).
 
+### Reviews
+
+| Method | Path                        | Access       | Description                                           |
+| ------ | --------------------------- | ------------ | ----------------------------------------------------- |
+| POST   | `/api/v1/books/:id/reviews` | Member/Admin | `{ rating, comment }` — borrowers only, once per book |
+| GET    | `/api/v1/books/:id/reviews` | Public       | Reviews of a book, newest first                       |
+| PATCH  | `/api/v1/reviews/:id`       | Owner        | Update my review: `{ rating?, comment? }`             |
+| DELETE | `/api/v1/reviews/:id`       | Owner/Admin  | Delete a review → `204`                               |
+
+```json
+{ "rating": 5, "comment": "A wonderful book." }
+```
+
+Rules: `rating` is an integer from 1 to 5. You can only review a book you
+have borrowed (`403 FORBIDDEN` otherwise) and only once per book
+(`409 REVIEW_EXISTS`). Only the review owner can edit it; the owner or an
+admin can delete it.
+
 ## Errors
 
 Every error uses the same shape:
@@ -168,12 +186,12 @@ Every error uses the same shape:
 { "error": { "code": "NO_COPIES", "message": "No copies available" } }
 ```
 
-| Status | Codes                                                                                                                         |
-| ------ | ----------------------------------------------------------------------------------------------------------------------------- |
-| 400    | `VALIDATION_ERROR`                                                                                                            |
-| 401    | `UNAUTHORIZED`                                                                                                                |
-| 403    | `FORBIDDEN`                                                                                                                   |
-| 404    | `NOT_FOUND`                                                                                                                   |
-| 409    | `EMAIL_TAKEN`, `ISBN_TAKEN`, `NO_COPIES`, `LOAN_LIMIT`, `HAS_OVERDUE`, `ALREADY_BORROWED`, `ALREADY_RETURNED`, `BOOK_ON_LOAN` |
-| 429    | `RATE_LIMITED` (too many attempts, mainly on `/api/v1/auth`)                                                                  |
-| 500    | `INTERNAL_ERROR`                                                                                                              |
+| Status | Codes                                                                                                                                          |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| 400    | `VALIDATION_ERROR`                                                                                                                             |
+| 401    | `UNAUTHORIZED`                                                                                                                                 |
+| 403    | `FORBIDDEN`                                                                                                                                    |
+| 404    | `NOT_FOUND`                                                                                                                                    |
+| 409    | `EMAIL_TAKEN`, `ISBN_TAKEN`, `NO_COPIES`, `LOAN_LIMIT`, `HAS_OVERDUE`, `ALREADY_BORROWED`, `ALREADY_RETURNED`, `BOOK_ON_LOAN`, `REVIEW_EXISTS` |
+| 429    | `RATE_LIMITED` (too many attempts, mainly on `/api/v1/auth`)                                                                                   |
+| 500    | `INTERNAL_ERROR`                                                                                                                               |
