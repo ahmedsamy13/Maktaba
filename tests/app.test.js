@@ -257,6 +257,73 @@ test('app basics (no DB required)', async (t) => {
       },
     );
 
+    /** Loan routes require a logged-in user (guests get 401 before any DB access). */
+    await t.test('POST /api/v1/loans without a token returns 401', async () => {
+      const res = await request(
+        server,
+        'POST',
+        '/api/v1/loans',
+        '{"bookId":"1a58db1a-20f4-4b63-86cd-1bab02635bbe"}',
+      );
+      assert.equal(res.status, 401);
+      assert.equal(res.body.error.code, 'UNAUTHORIZED');
+    });
+
+    await t.test(
+      'POST /api/v1/loans with a bad body and no token still returns 401',
+      async () => {
+        const res = await request(server, 'POST', '/api/v1/loans', '{}');
+        assert.equal(res.status, 401);
+        assert.equal(res.body.error.code, 'UNAUTHORIZED');
+      },
+    );
+
+    await t.test(
+      'GET /api/v1/me/loans without a token returns 401',
+      async () => {
+        const res = await request(server, 'GET', '/api/v1/me/loans');
+        assert.equal(res.status, 401);
+        assert.equal(res.body.error.code, 'UNAUTHORIZED');
+      },
+    );
+
+    await t.test('GET /api/v1/loans without a token returns 401', async () => {
+      const res = await request(server, 'GET', '/api/v1/loans');
+      assert.equal(res.status, 401);
+      assert.equal(res.body.error.code, 'UNAUTHORIZED');
+    });
+
+    await t.test(
+      'GET /api/v1/loans/current without a token returns 401',
+      async () => {
+        const res = await request(server, 'GET', '/api/v1/loans/current');
+        assert.equal(res.status, 401);
+        assert.equal(res.body.error.code, 'UNAUTHORIZED');
+      },
+    );
+
+    await t.test(
+      'GET /api/v1/loans/:id without a token returns 401',
+      async () => {
+        const res = await request(server, 'GET', '/api/v1/loans/some-id');
+        assert.equal(res.status, 401);
+        assert.equal(res.body.error.code, 'UNAUTHORIZED');
+      },
+    );
+
+    await t.test(
+      'POST /api/v1/loans/:id/return without a token returns 401',
+      async () => {
+        const res = await request(
+          server,
+          'POST',
+          '/api/v1/loans/some-id/return',
+        );
+        assert.equal(res.status, 401);
+        assert.equal(res.body.error.code, 'UNAUTHORIZED');
+      },
+    );
+
     /** Wrong-typed /api/v1/auth/login input is a 400, also before any DB access. */
     await t.test('login with a numeric email returns 400', async () => {
       const res = await request(
