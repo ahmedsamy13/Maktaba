@@ -324,6 +324,44 @@ test('app basics (no DB required)', async (t) => {
       },
     );
 
+    /** Review writes require a logged-in user (guests get 401 before any DB access). */
+    await t.test(
+      'POST /api/v1/books/:id/reviews without a token returns 401',
+      async () => {
+        const res = await request(
+          server,
+          'POST',
+          '/api/v1/books/some-id/reviews',
+          '{"rating":5,"comment":"Great"}',
+        );
+        assert.equal(res.status, 401);
+        assert.equal(res.body.error.code, 'UNAUTHORIZED');
+      },
+    );
+
+    await t.test(
+      'PATCH /api/v1/reviews/:id without a token returns 401',
+      async () => {
+        const res = await request(
+          server,
+          'PATCH',
+          '/api/v1/reviews/some-id',
+          '{"rating":4}',
+        );
+        assert.equal(res.status, 401);
+        assert.equal(res.body.error.code, 'UNAUTHORIZED');
+      },
+    );
+
+    await t.test(
+      'DELETE /api/v1/reviews/:id without a token returns 401',
+      async () => {
+        const res = await request(server, 'DELETE', '/api/v1/reviews/some-id');
+        assert.equal(res.status, 401);
+        assert.equal(res.body.error.code, 'UNAUTHORIZED');
+      },
+    );
+
     /** Wrong-typed /api/v1/auth/login input is a 400, also before any DB access. */
     await t.test('login with a numeric email returns 400', async () => {
       const res = await request(

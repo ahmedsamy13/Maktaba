@@ -77,6 +77,7 @@ model Loan {
 6. The fine is 5 EGP per late day (any part of a day counts as a day), calculated on return.
 7. A book with copies on loan cannot be deleted. Deletion is a soft delete.
 8. When `totalCopies` changes, `availableCopies` changes by the same amount and can never be negative.
+9. Only a member who has borrowed a book can review it, and only once per book.
 
 ## 5. Borrow flow
 
@@ -115,6 +116,10 @@ if (count === 0) throw new AppError(409, 'NO_COPIES');
 | GET | /loans/:id | Owner or Admin | One loan |
 | GET | /loans/current | Admin | All open loans only (returned ones are removed) |
 | GET | /loans | Admin | `?status=active\|overdue\|returned` |
+| POST | /books/:id/reviews | Member or Admin | `{ rating, comment }` — borrowers only, once per book |
+| GET | /books/:id/reviews | Public | Reviews of a book, newest first |
+| PATCH | /reviews/:id | Owner | Update my review |
+| DELETE | /reviews/:id | Owner or Admin | Delete a review |
 
 ## 7. Errors
 
@@ -124,13 +129,13 @@ Unified shape:
 { "error": { "code": "NO_COPIES", "message": "No copies available" } }
 ```
 
-| Status | Code                                                                                                          |
-| ------ | ------------------------------------------------------------------------------------------------------------- |
-| 400    | VALIDATION_ERROR                                                                                              |
-| 401    | UNAUTHORIZED                                                                                                  |
-| 403    | FORBIDDEN                                                                                                     |
-| 404    | NOT_FOUND                                                                                                     |
-| 409    | EMAIL_TAKEN, ISBN_TAKEN, NO_COPIES, LOAN_LIMIT, HAS_OVERDUE, ALREADY_BORROWED, ALREADY_RETURNED, BOOK_ON_LOAN |
+| Status | Code                                                                                                                         |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| 400    | VALIDATION_ERROR                                                                                                             |
+| 401    | UNAUTHORIZED                                                                                                                 |
+| 403    | FORBIDDEN                                                                                                                    |
+| 404    | NOT_FOUND                                                                                                                    |
+| 409    | EMAIL_TAKEN, ISBN_TAKEN, NO_COPIES, LOAN_LIMIT, HAS_OVERDUE, ALREADY_BORROWED, ALREADY_RETURNED, BOOK_ON_LOAN, REVIEW_EXISTS |
 
 ## 8. Security
 
@@ -148,13 +153,14 @@ PORT=3000
 
 ## 10. Implementation plan
 
-- [ ] Setup: project, env validation, error handler
-- [ ] Schema, migration and seed
-- [ ] Auth and role middleware
-- [ ] Books CRUD, search and pagination
-- [ ] Borrow and return
-- [ ] Overdue and fines
-- [ ] Tests
+- [x] Setup: project, env validation, error handler
+- [x] Schema, migration and seed
+- [x] Auth and role middleware
+- [x] Books CRUD, search and pagination
+- [x] Borrow and return
+- [x] Overdue and fines
+- [x] Reviews
+- [x] Tests
 - [ ] README and deploy
 
 ## 11. Required tests
