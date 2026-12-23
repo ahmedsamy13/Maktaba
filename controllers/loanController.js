@@ -41,7 +41,7 @@ export const borrowBook = catchAsync(async (req, res) => {
 
   const loan = await prisma.$transaction(async (tx) => {
     // Why the lock: parallel requests from the same user cannot exceed the limit
-    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
+    await tx.$queryRaw`SELECT id FROM "users" WHERE id = ${userId} FOR UPDATE`;
 
     const now = new Date();
 
