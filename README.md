@@ -107,12 +107,13 @@ sort order. `limit` is capped at 100 (default 20).
 
 ### Loans
 
-| Method | Path                       | Access      | Description                                                |
-| ------ | -------------------------- | ----------- | ---------------------------------------------------------- |
-| POST   | `/api/v1/loans`            | Member      | Borrow a book: `{ bookId }` → loan with `dueAt` = +14 days |
-| POST   | `/api/v1/loans/:id/return` | Owner/Admin | Return a book; calculates the fine for late returns        |
-| GET    | `/api/v1/me/loans`         | Member      | My loans (active, overdue and returned, with fines)        |
-| GET    | `/api/v1/loans`            | Admin       | All loans: `?status=active\|overdue\|returned`             |
+| Method | Path                       | Access       | Description                                                          |
+| ------ | -------------------------- | ------------ | -------------------------------------------------------------------- |
+| POST   | `/api/v1/loans`            | Member/Admin | Borrow a book for yourself: `{ bookId }` → `201`, `dueAt` = +14 days |
+| POST   | `/api/v1/loans/:id/return` | Owner/Admin  | Return a book → `200`; fine = 5 EGP per late day (any part of a day) |
+| GET    | `/api/v1/me/loans`         | Member/Admin | My own loans, newest first (no filters or pagination)                |
+| GET    | `/api/v1/loans/:id`        | Owner/Admin  | One loan                                                             |
+| GET    | `/api/v1/loans`            | Admin        | All loans: `?status=active\|overdue\|returned`                       |
 
 ```bash
 curl -X POST http://localhost:3000/api/v1/loans \
@@ -123,18 +124,40 @@ curl -X POST http://localhost:3000/api/v1/loans \
 
 ```json
 {
-  "id": "b2c3d4e5-1111-4222-8333-944455556666",
-  "userId": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
-  "bookId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
-  "borrowedAt": "2026-12-22T10:00:00.000Z",
-  "dueAt": "2027-01-05T10:00:00.000Z",
-  "returnedAt": null,
-  "fine": 0
+  "status": "success",
+  "data": {
+    "loan": {
+      "id": "b2c3d4e5-1111-4222-8333-944455556666",
+      "userId": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
+      "bookId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+      "borrowedAt": "2026-12-22T10:00:00.000Z",
+      "dueAt": "2027-01-05T10:00:00.000Z",
+      "returnedAt": null,
+      "fine": 0,
+      "book": {
+        "id": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+        "title": "The Hobbit",
+        "author": "J. R. R. Tolkien",
+        "isbn": "9780261102217"
+      },
+      "user": {
+        "id": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
+        "name": "Ahmed Samy",
+        "email": "ahmed@example.com"
+      }
+    }
+  }
 }
 ```
 
+Borrow rules: max 3 open loans (`LOAN_LIMIT`), no overdue book (`HAS_OVERDUE`),
+same book not twice at once (`ALREADY_BORROWED`), and at least 1 available copy
+(`NO_COPIES`). Only logged-in members and admins can use loan routes; guests
+get `401 UNAUTHORIZED`.
+
 A member only ever sees and returns their own loans — another member's loan
-is answered with `404 NOT_FOUND`.
+is answered with `403 FORBIDDEN`. Admins can view all loans and return any
+loan. `GET /api/v1/loans` is admin-only (`403` for members).
 
 ## Errors
 
