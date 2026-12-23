@@ -1,5 +1,6 @@
 {
   "name": "express-prisma-template",
+  "//smsm": "",
   "version": "1.0.0",
   "description": "Reusable Express + Prisma + PostgreSQL auth template (signup/login/JWT/roles) based on Natours, MongoDB/Mongoose replaced with Prisma/PostgreSQL",
   "license": "ISC",
