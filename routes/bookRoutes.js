@@ -21,6 +21,13 @@ router.get(
   validateQuery(getAllBooksQuerySchema),
   bookController.getAllBooks,
 );
+router.get(
+  '/deleted',
+  authController.protect,
+  authController.restrictTo('admin'),
+  validateQuery(getAllBooksQuerySchema),
+  bookController.getDeletedBooks,
+);
 router.get('/:id', bookController.getBook);
 
 router.post(

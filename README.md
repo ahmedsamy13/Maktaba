@@ -76,13 +76,14 @@ logged-in user's public profile (never the password hash):
 
 ### Books
 
-| Method | Path                | Access | Description                                                                        |
-| ------ | ------------------- | ------ | ---------------------------------------------------------------------------------- |
-| GET    | `/api/v1/books`     | Public | List: `?search=&author=&available=&page=&limit=&sort=&fields=&publishedYear[gte]=` |
-| GET    | `/api/v1/books/:id` | Public | Book details (soft-deleted books → `404 NOT_FOUND`)                                |
-| POST   | `/api/v1/books`     | Admin  | Add a book: `{ title, author, isbn, totalCopies }`                                 |
-| PATCH  | `/api/v1/books/:id` | Admin  | Update a book (including `totalCopies`)                                            |
-| DELETE | `/api/v1/books/:id` | Admin  | Soft-delete a book (rejected while copies are on loan)                             |
+| Method | Path                    | Access | Description                                                       |
+| ------ | ----------------------- | ------ | ----------------------------------------------------------------- |
+| GET    | `/api/v1/books`         | Public | List: `?search=&page=&limit=`                                     |
+| GET    | `/api/v1/books/deleted` | Admin  | List soft-deleted books: `?search=&page=&limit=`                  |
+| GET    | `/api/v1/books/:id`     | Public | Book details (soft-deleted books → `404 NOT_FOUND`)               |
+| POST   | `/api/v1/books`         | Admin  | Add a book: `{ title, author, isbn, publishedYear, totalCopies }` |
+| PATCH  | `/api/v1/books/:id`     | Admin  | Update a book (including `totalCopies`)                           |
+| DELETE | `/api/v1/books/:id`     | Admin  | Soft-delete a book (rejected while copies are on loan)            |
 
 ```json
 {
@@ -99,14 +100,10 @@ logged-in user's public profile (never the password hash):
 List responses use `{ data, meta: { page, limit, total } }` with a stable
 sort order. `limit` is capped at 100 (default 20).
 
-`GET /api/v1/books` supports:
+`GET /api/v1/books` supports only what CONTEXT.md lists:
 
 - `search` — matches title or author (case-insensitive)
-- `author` — author filter, `available=true|false` — has copies or not
-- `publishedYear[gte|gt|lte|lt]` (also `totalCopies[...]`, `availableCopies[...]`)
-- `sort=title,-createdAt` (allowed: `createdAt`, `title`, `author`, `publishedYear`, `totalCopies`, `availableCopies`)
-- `fields=title,author` — return only the listed public fields
-- `page=1`, `limit=20`
+- `page=1`, `limit=20` (limit capped at 100)
 
 ### Loans
 
